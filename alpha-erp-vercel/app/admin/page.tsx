@@ -1,210 +1,107 @@
 'use client';
 
-import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { supabase, adminEmail } from '@/lib/supabase';
 
-export default function Home() {
-  const [name, setName] = useState('');
-  const [business, setBusiness] = useState('');
-  const [city, setCity] = useState('');
-  const [segment, setSegment] = useState('');
-  const [phone, setPhone] = useState('');
+export default function AdminLoginPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState(adminEmail);
+  const [password, setPassword] = useState('');
+  const [notice, setNotice] = useState('');
+  const [checking, setChecking] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
-  function sendLead(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (!supabase) {
+      setNotice('O Supabase não está configurado. Confira as variáveis de ambiente na Vercel.');
+      setChecking(false);
+      return;
+    }
+
+    let active = true;
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return;
+      if (error) setNotice('Não foi possível verificar sua sessão. Tente novamente.');
+      const currentEmail = data.session?.user.email?.toLowerCase();
+      if (currentEmail === adminEmail) router.replace('/admin/leads');
+      else if (data.session) void supabase?.auth.signOut();
+      setChecking(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!supabase) {
+      setNotice('O Supabase não está configurado. Confira as variáveis de ambiente na Vercel.');
+      return;
+    }
 
-    const message = [
-      'Olá! Tenho interesse em conhecer a Alpha ERP.',
-      '',
-      `Nome: ${name.trim()}`,
-      `Empresa: ${business.trim()}`,
-      `Cidade/UF: ${city.trim()}`,
-      `Segmento: ${segment}`,
-      `Telefone para contato: ${phone.trim() || 'Não informado'}`,
-      '',
-      'Gostaria de receber mais informações e uma demonstração.'
-    ].join('\n');
+    if (email.trim().toLowerCase() !== adminEmail) {
+      setNotice('Este e-mail não está autorizado a acessar o painel.');
+      return;
+    }
 
-    const url = `https://wa.me/5567981410348?text=${encodeURIComponent(message)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    setSubmitting(true);
+    setNotice('');
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+
+    if (error || data.user?.email?.toLowerCase() !== adminEmail) {
+      await supabase.auth.signOut();
+      setNotice('Não foi possível entrar. Confira o e-mail e a senha do administrador.');
+      setSubmitting(false);
+      return;
+    }
+
+    router.replace('/admin/leads');
+  }
+
+  if (checking) {
+    return <main className="section"><div className="wrap adminlogin">Verificando acesso...</div></main>;
   }
 
   return (
-    <main>
-      <section className="hero">
-        <div className="wrap herogrid">
-          <div>
-            <span className="eyebrow">GESTÃO INTELIGENTE PARA SUA EMPRESA</span>
-            <h1>Seu negócio mais simples. Sua gestão mais eficiente.</h1>
-            <p>
-              Com a Alpha ERP, você organiza vendas, estoque e emissão fiscal
-              em uma solução pensada para facilitar o dia a dia da sua empresa.
-            </p>
-            <div className="actions">
-              <a
-                className="btn"
-                href="#contato"
-              >
-                Solicitar demonstração ↓
-              </a>
-              <Link className="btn ghost" href="/cases">
-                Ver cases de sucesso
-              </Link>
-            </div>
-          </div>
-
-          <div className="heroPanel">
-            <div className="paneltop">
-              <b>ALPHA ERP • GESTÃO</b>
-              <span>● Integrado</span>
-            </div>
-            <div className="metrics">
-              <div><small>VENDAS</small><b>Controle</b></div>
-              <div><small>ESTOQUE</small><b>Organizado</b></div>
-              <div><small>FISCAL</small><b>NFe / NFCe</b></div>
-              <div><small>PAGAMENTOS</small><b>Integrados</b></div>
-            </div>
-            <div className="bars"><i /><i /><i /><i /><i /><i /><i /></div>
-            <small className="muted">Painel ilustrativo de gestão</small>
-          </div>
+    <main className="section">
+      <div className="wrap adminlogin">
+        <div className="sectionhead">
+          <span className="eyebrow blue">ALPHA ERP • ÁREA RESTRITA</span>
+          <h1>Entrar no CRM</h1>
+          <p>Acesse com o e-mail e a senha cadastrados no Supabase.</p>
         </div>
-      </section>
-
-      <section className="section" id="solucoes">
-        <div className="wrap">
-          <div className="sectionhead">
-            <span className="eyebrow blue">SOLUÇÕES</span>
-            <h2>Tecnologia para acompanhar o seu negócio</h2>
-            <p>Recursos para organizar a operação e ganhar praticidade no dia a dia.</p>
-          </div>
-          <div className="cards">
-            {[
-              ['🧾', 'Emissão fiscal', 'Emissão de NFe e NFCe para apoiar a rotina fiscal.'],
-              ['📦', 'Controle de estoque', 'Acompanhe produtos e movimentações.'],
-              ['🛒', 'Vendas e caixa', 'Organize vendas e acompanhe a operação comercial.'],
-              ['💳', 'Pagamentos integrados', 'Integrações com meios de pagamento e maquininhas compatíveis.'],
-              ['📲', 'WhatsApp e PIX', 'Recursos para facilitar comunicação e recebimentos.'],
-              ['🍽️', 'Restaurantes', 'Controle de mesas, atendimento e aplicativo para garçom.']
-            ].map(([icon, title, description]) => (
-              <article className="card" key={title}>
-                <div className="ico">{icon}</div>
-                <h3>{title}</h3>
-                <p>{description}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="section pale">
-        <div className="wrap">
-          <div className="sectionhead">
-            <span className="eyebrow blue">SEGMENTOS</span>
-            <h2>Uma solução para diferentes negócios</h2>
-          </div>
-          <div className="tags">
-            {['Supermercados', 'Boutiques', 'Padarias', 'Restaurantes', 'Conveniências', 'Oficinas mecânicas', 'Autopeças'].map((item) => (
-              <span key={item}>{item}</span>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="section" id="contato">
-        <div className="wrap">
-          <div className="sectionhead">
-            <span className="eyebrow blue">FALE COM A ALPHA</span>
-            <h2>Receba uma demonstração da Alpha ERP</h2>
-            <p>Preencha os dados abaixo. Vamos abrir uma conversa no WhatsApp com as informações para nossa equipe entender o que sua empresa precisa.</p>
-          </div>
-
-          <div className="formbox leadbox">
-            <form onSubmit={sendLead}>
-              <label>
-                Seu nome
-                <input
-                  required
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="Como podemos chamar você?"
-                  autoComplete="name"
-                />
-              </label>
-
-              <label>
-                Nome da empresa
-                <input
-                  required
-                  value={business}
-                  onChange={(event) => setBusiness(event.target.value)}
-                  placeholder="Nome do seu negócio"
-                  autoComplete="organization"
-                />
-              </label>
-
-              <label>
-                Cidade e estado
-                <input
-                  required
-                  value={city}
-                  onChange={(event) => setCity(event.target.value)}
-                  placeholder="Ex.: Costa Rica - MS"
-                />
-              </label>
-
-              <label>
-                Segmento da empresa
-                <select required value={segment} onChange={(event) => setSegment(event.target.value)}>
-                  <option value="">Selecione o segmento</option>
-                  <option>Supermercado</option>
-                  <option>Loja / Boutique</option>
-                  <option>Padaria</option>
-                  <option>Restaurante</option>
-                  <option>Conveniência</option>
-                  <option>Oficina mecânica</option>
-                  <option>Autopeças</option>
-                  <option>Outro</option>
-                </select>
-              </label>
-
-              <label>
-                Telefone para contato (opcional)
-                <input
-                  value={phone}
-                  onChange={(event) => setPhone(event.target.value)}
-                  placeholder="DDD + telefone"
-                  autoComplete="tel"
-                  inputMode="tel"
-                />
-              </label>
-
-              <button className="btn dark" type="submit">
-                Enviar pelo WhatsApp ↗
-              </button>
-              <p className="muted">
-                Ao enviar, os dados preenchidos serão incluídos em uma mensagem do WhatsApp. Nada é salvo neste site.
-              </p>
-            </form>
-          </div>
-        </div>
-      </section>
-
-      <section className="cta">
-        <div className="wrap ctarow">
-          <div>
-            <h2>Vamos simplificar a gestão da sua empresa?</h2>
-            <p>Converse com nossa equipe e solicite uma demonstração.</p>
-          </div>
-          <a
-            className="btn"
-            href="https://wa.me/5567981410348?text=Ol%C3%A1%21%20Quero%20conhecer%20a%20Alpha%20ERP."
-            target="_blank"
-            rel="noreferrer"
-          >
-            Falar com a Alpha ↗
-          </a>
-        </div>
-      </section>
+        <form className="formbox" onSubmit={login}>
+          <label>
+            E-mail administrativo
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              autoComplete="username"
+              required
+            />
+          </label>
+          <label>
+            Senha
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          </label>
+          <button className="btn" type="submit" disabled={submitting}>
+            {submitting ? 'Entrando...' : 'Entrar no CRM'}
+          </button>
+          {notice && <p className="notice" role="alert">{notice}</p>}
+        </form>
+      </div>
     </main>
   );
 }
