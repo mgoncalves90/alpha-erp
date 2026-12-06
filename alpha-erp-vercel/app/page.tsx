@@ -101,7 +101,7 @@ export default function Home() {
         nome: name.trim(),
         empresa: business.trim(),
         cidade: city.trim(),
-        segmento,
+        segmento: segment,
         telefone: phone.trim() || null,
         origem: 'site',
         status: 'novo'
