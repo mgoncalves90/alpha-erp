@@ -1,10 +1,38 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { supabase } from '@/lib/supabase';
 
+type BlogPost = { id: string; titulo: string; slug?: string | null; resumo?: string | null; imagem_url?: string | null; created_at?: string | null; publicado?: boolean | null };
+
 export default function Home() {
+  const [recentPosts, setRecentPosts] = useState<BlogPost[]>([]);
+  const [postsLoading, setPostsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    async function loadRecentPosts() {
+      try {
+        if (!supabase) return;
+        const { data, error } = await supabase
+          .from('blog_posts')
+          .select('id, titulo, slug, resumo, imagem_url, created_at, publicado')
+          .eq('publicado', true)
+          .order('created_at', { ascending: false })
+          .limit(3);
+        if (error) throw error;
+        if (active) setRecentPosts((data || []) as BlogPost[]);
+      } catch (error) {
+        console.error('Não foi possível carregar as postagens recentes:', error);
+      } finally {
+        if (active) setPostsLoading(false);
+      }
+    }
+    void loadRecentPosts();
+    return () => { active = false; };
+  }, []);
+
   const [name, setName] = useState('');
   const [business, setBusiness] = useState('');
   const [city, setCity] = useState('');
@@ -17,24 +45,12 @@ export default function Home() {
   async function sendLead(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending) return;
+
     setSending(true);
     setFormNotice('');
 
-    // Registra o interessado no CRM. O WhatsApp continua sendo aberto
-    // mesmo se o banco estiver temporariamente indisponível.
-    let saved = false;
-    if (supabase) {
-      const { error } = await supabase.from('crm_leads').insert({
-        nome: name.trim(),
-        empresa: business.trim(),
-        cidade: city.trim(),
-        segment,
-        telefone: phone.trim() || null,
-        origem: 'site',
-        status: 'novo'
-      });
-      saved = !error;
-    }
+    // Abre uma janela durante o clique do usuário para evitar bloqueio de popup.
+    const whatsappWindow = window.open('about:blank', '_blank');
 
     const message = [
       'Olá! Tenho interesse em conhecer a Alpha ERP.',
@@ -48,12 +64,48 @@ export default function Home() {
       'Gostaria de receber mais informações e uma demonstração.'
     ].join('\n');
 
-    const url = `https://wa.me/5567981410348?text=${encodeURIComponent(message)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
-    setFormNotice(saved
-      ? 'Seus dados foram registrados. O WhatsApp será aberto para continuar o atendimento.'
-      : 'O WhatsApp será aberto. Não foi possível registrar no CRM agora; confira a conexão com o Supabase.');
-    setSending(false);
+    const whatsappUrl = `https://wa.me/5567981410348?text=${encodeURIComponent(message)}`;
+
+    try {
+      if (!supabase) {
+        throw new Error('A conexão com o banco de dados não está configurada.');
+      }
+
+      const { error } = await supabase.from('crm_leads').insert({
+        nome: name.trim(),
+        empresa: business.trim(),
+        cidade: city.trim(),
+        segmento,
+        telefone: phone.trim() || null,
+        origem: 'site',
+        status: 'novo'
+      });
+
+      if (error) throw error;
+
+      setFormNotice('Seus dados foram registrados no CRM da Alpha ERP. O WhatsApp será aberto para continuar o atendimento.');
+      if (whatsappWindow) {
+        whatsappWindow.location.href = whatsappUrl;
+      } else {
+        window.location.href = whatsappUrl;
+      }
+
+      setName('');
+      setBusiness('');
+      setCity('');
+      setSegment('');
+      setPhone('');
+    } catch (error) {
+      console.error('Erro ao registrar lead no CRM:', error);
+      setFormNotice(
+        error instanceof Error
+          ? `Não foi possível registrar seus dados: ${error.message}`
+          : 'Não foi possível registrar seus dados no CRM. Tente novamente.'
+      );
+      if (whatsappWindow) whatsappWindow.close();
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -137,6 +189,48 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="section" id="blog-recente">
+        <div className="wrap">
+          <div className="sectionhead">
+            <span className="eyebrow blue">FIQUE POR DENTRO</span>
+            <h2>Postagens recentes</h2>
+            <p>Conteúdos, novidades e dicas para ajudar a melhorar a gestão da sua empresa.</p>
+          </div>
+
+          {postsLoading ? (
+            <p className="muted">Carregando as publicações...</p>
+          ) : recentPosts.length === 0 ? (
+            <p className="muted">Em breve, novas publicações no blog da Alpha ERP.</p>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 22, alignItems: 'stretch' }}>
+              {recentPosts.map((post, index) => (
+                <Link
+                  key={post.id}
+                  href={post.slug ? `/blog/${post.slug}` : '/blog'}
+                  style={{ display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden', borderRadius: 14, background: '#fff', border: '1px solid #e5eaf0', boxShadow: '0 8px 24px rgba(15, 35, 65, 0.08)', color: 'inherit', textDecoration: 'none' }}
+                >
+                  {post.imagem_url ? (
+                    <img src={post.imagem_url} alt={post.titulo} loading="lazy" style={{ width: '100%', height: index === 0 ? 250 : 190, objectFit: 'cover' }} />
+                  ) : (
+                    <div style={{ height: index === 0 ? 250 : 190, display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg, #082b65, #168bd2)', color: '#fff', fontSize: 34, fontWeight: 800 }}>ALPHA ERP</div>
+                  )}
+                  <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
+                    <span style={{ color: '#168bd2', fontSize: 12, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>BLOG</span>
+                    <h3 style={{ margin: 0, color: '#172b4d', fontSize: 20, lineHeight: 1.25 }}>{post.titulo}</h3>
+                    {post.resumo && <p style={{ margin: 0, color: '#607086', lineHeight: 1.55 }}>{post.resumo}</p>}
+                    <span style={{ marginTop: 'auto', color: '#168bd2', fontWeight: 700 }}>Leia mais →</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+
+          <div style={{ marginTop: 26, textAlign: 'center' }}>
+            <Link className="btn ghost" href="/blog">Ver todas as postagens</Link>
+          </div>
+        </div>
+      </section>
+
       <section className="section" id="contato">
         <div className="wrap">
           <div className="sectionhead">
@@ -210,7 +304,7 @@ export default function Home() {
               </button>
               {formNotice && <p className="notice" role="status">{formNotice}</p>}
               <p className="muted">
-                Ao enviar, os dados preenchidos serão incluídos em uma mensagem do WhatsApp. Nada é salvo neste site.
+                Ao clicar em enviar, seus dados serão registrados no CRM da Alpha ERP antes da abertura do WhatsApp. Você não precisa enviar a mensagem para que o contato fique registrado.
               </p>
             </form>
           </div>
