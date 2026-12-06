@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { supabase } from '@/lib/supabase';
 
 type BlogPost = { id: string; titulo: string; slug?: string | null; resumo?: string | null; imagem_url?: string | null; created_at?: string | null; publicado?: boolean | null };
-type SuccessCase = { id: string; nome: string; cidade?: string | null; estado?: string | null; segmento?: string | null; depoimento?: string | null; foto_url?: string | null; publicado?: boolean | null };
+type SuccessCase = { id: string; nome: string; cidade?: string | null; estado?: string | null; segmento?: string | null; depoimento?: string | null; foto_url?: string | null; publicado?: boolean | null; destaque?: boolean | null };
 
 export default function Home() {
   const [recentPosts, setRecentPosts] = useState<BlogPost[]>([]);
@@ -43,10 +43,11 @@ export default function Home() {
         if (!supabase) return;
         const { data, error } = await supabase
           .from('cases_clientes')
-          .select('id, nome, cidade, estado, segmento, depoimento, foto_url, publicado')
+          .select('id, nome, cidade, estado, segmento, depoimento, foto_url, publicado, destaque')
           .eq('publicado', true)
+          .eq('destaque', true)
           .order('created_at', { ascending: false })
-          .limit(6);
+          .limit(4);
         if (error) throw error;
         if (active) setRecentCases((data || []) as SuccessCase[]);
       } catch (error) {
