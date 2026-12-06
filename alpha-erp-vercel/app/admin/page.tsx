@@ -18,6 +18,7 @@ type Row = {
   url?: string;
   legenda?: string;
   publicado?: boolean;
+  destaque?: boolean;
   [key: string]: unknown;
 };
 
@@ -122,6 +123,13 @@ export default function Admin() {
     try {
       const values = new FormData(form);
       const photo = await upload(values.get('foto') as File | null);
+      const destaque = values.get('destaque') === 'on';
+      if (destaque) {
+        const currentHighlights = cases.filter((item) => item.destaque && item.id !== editCase);
+        if (currentHighlights.length >= 4) {
+          throw new Error('Você já selecionou 4 cases para a página principal. Desmarque outro destaque antes de selecionar este.');
+        }
+      }
       const record: Record<string, unknown> = {
         nome: String(values.get('nome') || ''),
         cidade: String(values.get('cidade') || ''),
@@ -129,6 +137,7 @@ export default function Admin() {
         segmento: String(values.get('segmento') || ''),
         depoimento: String(values.get('depoimento') || ''),
         publicado: values.get('publicado') === 'on',
+        destaque,
       };
       if (photo) record.foto_url = photo;
       const result = editCase
@@ -260,9 +269,10 @@ export default function Admin() {
               <label>Depoimento<textarea name="depoimento" rows={3} /></label>
               <label>Foto<input name="foto" type="file" accept="image/png,image/jpeg,image/webp" /></label>
               <label className="check"><input name="publicado" type="checkbox" defaultChecked /> Publicar no site</label>
+              <label className="check"><input name="destaque" type="checkbox" /> Mostrar na página principal (máximo de 4)</label>
               <button className="btn" type="submit">{editCase ? 'Atualizar case' : 'Salvar case'}</button>
             </form>
-            <div className="listmini">{cases.map((item) => <div key={item.id}>{item.nome} — {item.cidade}/{item.estado}<span><button type="button" onClick={() => { setEditCase(item.id); fillForm('case-editor', { nome: item.nome, cidade: item.cidade, estado: item.estado, segmento: item.segmento, depoimento: item.depoimento, publicado: item.publicado }); }}>Editar</button> <button type="button" onClick={() => void remove('cases_clientes', item.id)}>Excluir</button></span></div>)}</div>
+            <div className="listmini">{cases.map((item) => <div key={item.id}>{item.nome} — {item.cidade}/{item.estado} {item.destaque ? '★ Na página principal' : ''}<span><button type="button" onClick={() => { setEditCase(item.id); fillForm('case-editor', { nome: item.nome, cidade: item.cidade, estado: item.estado, segmento: item.segmento, depoimento: item.depoimento, publicado: item.publicado, destaque: item.destaque }); }}>Editar</button> <button type="button" onClick={() => void remove('cases_clientes', item.id)}>Excluir</button></span></div>)}</div>
           </section>
           <section className="formbox">
             <h2>Artigos do blog</h2>
