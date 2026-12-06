@@ -1,3 +1,163 @@
+'use client';
+
+import { useEffect, useState, type FormEvent } from 'react';
+import { supabase, adminEmail } from '@/lib/supabase';
+
+type Row = {
+  id: string;
+  nome?: string;
+  cidade?: string;
+  estado?: string;
+  segmento?: string;
+  depoimento?: string;
+  titulo?: string;
+  slug?: string;
+  resumo?: string;
+  conteudo?: string;
+  url?: string;
+  legenda?: string;
+  publicado?: boolean;
+  [key: string]: unknown;
+};
+
+export default function Admin() {
+  const [session, setSession] = useState<any>(null);
+  const [email, setEmail] = useState(adminEmail);
+  const [password, setPassword] = useState('');
+  const [notice, setNotice] = useState('');
+  const [cases, setCases] = useState<Row[]>([]);
+  const [posts, setPosts] = useState<Row[]>([]);
+  const [insta, setInsta] = useState<Row[]>([]);
+  const [editCase, setEditCase] = useState<string | null>(null);
+  const [editPost, setEditPost] = useState<string | null>(null);
+  const [editInsta, setEditInsta] = useState<string | null>(null);
+
+  useEffect(() => {
+    const client = supabase;
+    if (client === null) {
+      setNotice('Configure as variáveis do Supabase na Vercel.');
+      return;
+    }
+
+    let active = true;
+    client.auth.getSession().then(({ data, error }) => {
+      if (!active || error) return;
+      const current = data.session;
+      if (current?.user.email?.toLowerCase() === adminEmail) {
+        setSession(current);
+      } else if (current) {
+        void client.auth.signOut();
+      }
+    });
+
+    const { data } = client.auth.onAuthStateChange((_event, current) => {
+      if (current?.user.email?.toLowerCase() === adminEmail) {
+        setSession(current);
+      } else {
+        setSession(null);
+      }
+    });
+
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  async function refresh() {
+    const client = supabase;
+    if (client === null) return;
+    const [caseResult, postResult, instaResult] = await Promise.all([
+      client.from('cases_clientes').select('*').order('created_at', { ascending: false }),
+      client.from('blog_posts').select('*').order('created_at', { ascending: false }),
+      client.from('instagram_posts').select('*').order('created_at', { ascending: false }),
+    ]);
+    if (caseResult.error || postResult.error || instaResult.error) {
+      setNotice(caseResult.error?.message || postResult.error?.message || instaResult.error?.message || 'Erro ao carregar conteúdo.');
+      return;
+    }
+    setCases((caseResult.data || []) as Row[]);
+    setPosts((postResult.data || []) as Row[]);
+    setInsta((instaResult.data || []) as Row[]);
+  }
+
+  useEffect(() => {
+    if (session) void refresh();
+  }, [session]);
+
+  async function login(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const client = supabase;
+    if (client === null) {
+      setNotice('Configure as variáveis do Supabase na Vercel.');
+      return;
+    }
+    if (email.trim().toLowerCase() !== adminEmail) {
+      setNotice('E-mail não autorizado.');
+      return;
+    }
+    const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
+    setNotice(error ? 'Não foi possível entrar. Confira suas credenciais.' : '');
+  }
+
+  async function upload(file: File | null): Promise<string | null> {
+    const client = supabase;
+    if (!file || client === null || file.size === 0) return null;
+    if (file.size > 5 * 1024 * 1024) throw new Error('A imagem deve ter até 5 MB.');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Use JPG, PNG ou WebP.');
+    const extension = file.name.split('.').pop() || 'jpg';
+    const path = `${crypto.randomUUID()}.${extension}`;
+    const { error } = await client.storage.from('site-media').upload(path, file);
+    if (error) throw error;
+    return client.storage.from('site-media').getPublicUrl(path).data.publicUrl;
+  }
+
+  async function saveCase(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const client = supabase;
+    if (client === null) return;
+    const form = event.currentTarget;
+    try {
+      const values = new FormData(form);
+      const photo = await upload(values.get('foto') as File | null);
+      const record: Record<string, unknown> = {
+        nome: String(values.get('nome') || ''),
+        cidade: String(values.get('cidade') || ''),
+        estado: String(values.get('estado') || 'MS'),
+        segmento: String(values.get('segmento') || ''),
+        depoimento: String(values.get('depoimento') || ''),
+        publicado: values.get('publicado') === 'on',
+      };
+      if (photo) record.foto_url = photo;
+      const result = editCase
+        ? await client.from('cases_clientes').update(record).eq('id', editCase)
+        : await client.from('cases_clientes').insert(record);
+      if (result.error) throw result.error;
+      setNotice(editCase ? 'Case atualizado!' : 'Case cadastrado!');
+      setEditCase(null);
+      form.reset();
+      void refresh();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Não foi possível salvar o case.');
+    }
+  }
+
+  async function savePost(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const client = supabase;
+    if (client === null) return;
+    const form = event.currentTarget;
+    try {
+      const values = new FormData(form);
+      const image = await upload(values.get('imagem') as File | null);
+      const title = String(values.get('titulo') || '');
+      const slugInput = String(values.get('slug') || '');
+      const slug = slugInput.trim() || title.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const record: Record<string, unknown> = {
+        titulo: title,
+        slug,
+        resumo: String(values.get('resumo') || ''),
+        conteudo: String(values.get('conteudo') || ''),
         publicado: values.get('publicado') === 'on',
       };
       if (image) record.imagem_url = image;
@@ -126,3 +286,5 @@
         </div>
       </div>
     </main>
+  );
+}
