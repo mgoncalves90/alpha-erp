@@ -68,10 +68,10 @@ export default function Admin() {
 
   async function refresh() {
     const client = supabase;
-    if (client === null) { setNotice('Conexão com Supabase indisponível. Confira as variáveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY na Vercel.'); return; }
+    if (client === null) return;
     const [caseResult, postResult, instaResult] = await Promise.all([
-      client.from('casos_clientes').select('*').order('created_at', { ascending: false }),
-      client.from('posts_do_blog').select('*').order('created_at', { ascending: false }),
+      client.from('cases_clientes').select('*').order('created_at', { ascending: false }),
+      client.from('blog_posts').select('*').order('created_at', { ascending: false }),
       client.from('instagram_posts').select('*').order('created_at', { ascending: false }),
     ]);
     if (caseResult.error || postResult.error || instaResult.error) {
@@ -117,7 +117,7 @@ export default function Admin() {
   async function saveCase(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const client = supabase;
-    if (client === null) { setNotice('Conexão com Supabase indisponível. Confira as variáveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY na Vercel.'); return; }
+    if (client === null) return;
     const form = event.currentTarget;
     try {
       const values = new FormData(form);
@@ -132,13 +132,13 @@ export default function Admin() {
       };
       if (photo) record.foto_url = photo;
       const result = editCase
-        ? await client.from('casos_clientes').update(record).eq('id', editCase)
-        : await client.from('casos_clientes').insert(record);
+        ? await client.from('cases_clientes').update(record).eq('id', editCase)
+        : await client.from('cases_clientes').insert(record);
       if (result.error) throw result.error;
       setNotice(editCase ? 'Case atualizado!' : 'Case cadastrado!');
       setEditCase(null);
       form.reset();
-      await refresh();
+      void refresh();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Não foi possível salvar o case.');
     }
@@ -147,7 +147,7 @@ export default function Admin() {
   async function savePost(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const client = supabase;
-    if (client === null) { setNotice('Conexão com Supabase indisponível. Confira as variáveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY na Vercel.'); return; }
+    if (client === null) return;
     const form = event.currentTarget;
     try {
       const values = new FormData(form);
@@ -164,13 +164,13 @@ export default function Admin() {
       };
       if (image) record.imagem_url = image;
       const result = editPost
-        ? await client.from('posts_do_blog').update(record).eq('id', editPost)
-        : await client.from('posts_do_blog').insert(record);
+        ? await client.from('blog_posts').update(record).eq('id', editPost)
+        : await client.from('blog_posts').insert(record);
       if (result.error) throw result.error;
       setNotice(editPost ? 'Artigo atualizado!' : 'Artigo cadastrado!');
       setEditPost(null);
       form.reset();
-      await refresh();
+      void refresh();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Não foi possível salvar o artigo.');
     }
@@ -179,7 +179,7 @@ export default function Admin() {
   async function saveInstagram(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const client = supabase;
-    if (client === null) { setNotice('Conexão com Supabase indisponível. Confira as variáveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY na Vercel.'); return; }
+    if (client === null) return;
     const form = event.currentTarget;
     const values = new FormData(form);
     const url = String(values.get('url') || '').trim();
@@ -187,18 +187,15 @@ export default function Admin() {
       setNotice('Cole o link público de uma publicação ou Reel do Instagram.');
       return;
     }
-    try {
-      const record = { url, legenda: String(values.get('legenda') || ''), publicado: values.get('publicado') === 'on' };
-      const result = editInsta
-        ? await client.from('instagram_posts').update(record).eq('id', editInsta)
-        : await client.from('instagram_posts').insert(record);
-      if (result.error) throw result.error;
-      setNotice(editInsta ? 'Publicação atualizada com sucesso!' : 'Publicação adicionada com sucesso!');
+    const record = { url, legenda: String(values.get('legenda') || ''), publicado: values.get('publicado') === 'on' };
+    const result = editInsta
+      ? await client.from('instagram_posts').update(record).eq('id', editInsta)
+      : await client.from('instagram_posts').insert(record);
+    setNotice(result.error ? result.error.message : editInsta ? 'Publicação atualizada!' : 'Publicação adicionada!');
+    if (!result.error) {
       setEditInsta(null);
       form.reset();
-      await refresh();
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Não foi possível salvar a publicação do Instagram.');
+      void refresh();
     }
   }
 
@@ -214,7 +211,7 @@ export default function Admin() {
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  async function remove(table: 'casos_clientes' | 'posts_do_blog' | 'instagram_posts', id: string) {
+  async function remove(table: 'cases_clientes' | 'blog_posts' | 'instagram_posts', id: string) {
     const client = supabase;
     if (client === null || !window.confirm('Excluir este registro?')) return;
     const { error } = await client.from(table).delete().eq('id', id);
@@ -265,7 +262,7 @@ export default function Admin() {
               <label className="check"><input name="publicado" type="checkbox" defaultChecked /> Publicar no site</label>
               <button className="btn" type="submit">{editCase ? 'Atualizar case' : 'Salvar case'}</button>
             </form>
-            <div className="listmini">{cases.map((item) => <div key={item.id}>{item.nome} — {item.cidade}/{item.estado}<span><button type="button" onClick={() => { setEditCase(item.id); fillForm('case-editor', { nome: item.nome, cidade: item.cidade, estado: item.estado, segmento: item.segmento, depoimento: item.depoimento, publicado: item.publicado }); }}>Editar</button> <button type="button" onClick={() => void remove('casos_clientes', item.id)}>Excluir</button></span></div>)}</div>
+            <div className="listmini">{cases.map((item) => <div key={item.id}>{item.nome} — {item.cidade}/{item.estado}<span><button type="button" onClick={() => { setEditCase(item.id); fillForm('case-editor', { nome: item.nome, cidade: item.cidade, estado: item.estado, segmento: item.segmento, depoimento: item.depoimento, publicado: item.publicado }); }}>Editar</button> <button type="button" onClick={() => void remove('cases_clientes', item.id)}>Excluir</button></span></div>)}</div>
           </section>
           <section className="formbox">
             <h2>Artigos do blog</h2>
@@ -278,7 +275,7 @@ export default function Admin() {
               <label className="check"><input name="publicado" type="checkbox" defaultChecked /> Publicar artigo</label>
               <button className="btn" type="submit">{editPost ? 'Atualizar artigo' : 'Publicar artigo'}</button>
             </form>
-            <div className="listmini">{posts.map((item) => <div key={item.id}>{item.titulo}<span><button type="button" onClick={() => { setEditPost(item.id); fillForm('post-editor', { titulo: item.titulo, slug: item.slug, resumo: item.resumo, conteudo: item.conteudo, publicado: item.publicado }); }}>Editar</button> <button type="button" onClick={() => void remove('posts_do_blog', item.id)}>Excluir</button></span></div>)}</div>
+            <div className="listmini">{posts.map((item) => <div key={item.id}>{item.titulo}<span><button type="button" onClick={() => { setEditPost(item.id); fillForm('post-editor', { titulo: item.titulo, slug: item.slug, resumo: item.resumo, conteudo: item.conteudo, publicado: item.publicado }); }}>Editar</button> <button type="button" onClick={() => void remove('blog_posts', item.id)}>Excluir</button></span></div>)}</div>
           </section>
           <section className="formbox">
             <h2>Publicações do Instagram</h2>
