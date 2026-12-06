@@ -1,0 +1,6 @@
+'use client';
+import {useEffect,useState} from 'react'; import {supabase} from '@/lib/supabase';
+type Case={id:string;nome:string;cidade:string;estado:string;segmento:string|null;depoimento:string|null;foto_url:string|null};
+export default function Cases(){const [items,setItems]=useState<Case[]>([]);const [loading,setLoading]=useState(true);
+useEffect(()=>{async function run(){if(!supabase){setLoading(false);return;}const {data}=await supabase.from('cases_clientes').select('*').eq('publicado',true).order('created_at',{ascending:false});setItems(data||[]);setLoading(false);}run();},[]);
+return <main className="section"><div className="wrap"><div className="sectionhead"><span className="eyebrow blue">QUEM CONFIA NA ALPHA</span><h1>Cases de sucesso</h1><p>Conheça empresas que utilizam as soluções da Alpha ERP.</p></div>{loading?<p>Carregando cases...</p>:items.length===0?<div className="empty">Em breve, histórias de clientes que crescem com a Alpha Sistemas.</div>:<div className="cards">{items.map(c=><article className="card casecard" key={c.id}>{c.foto_url?<img src={c.foto_url} alt={c.nome}/>:<div className="placeholder">ALPHA ERP</div>}<div className="casebody"><h3>{c.nome}</h3><b className="location">{c.cidade} – {c.estado}</b>{c.segmento&&<p className="segment">{c.segmento}</p>}{c.depoimento&&<p>{c.depoimento}</p>}</div></article>)}</div>}</div></main>}
