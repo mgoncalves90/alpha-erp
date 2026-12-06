@@ -5,10 +5,13 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { supabase } from '@/lib/supabase';
 
 type BlogPost = { id: string; titulo: string; slug?: string | null; resumo?: string | null; imagem_url?: string | null; created_at?: string | null; publicado?: boolean | null };
+type SuccessCase = { id: string; nome: string; cidade?: string | null; estado?: string | null; segmento?: string | null; depoimento?: string | null; foto_url?: string | null; publicado?: boolean | null };
 
 export default function Home() {
   const [recentPosts, setRecentPosts] = useState<BlogPost[]>([]);
   const [postsLoading, setPostsLoading] = useState(true);
+  const [recentCases, setRecentCases] = useState<SuccessCase[]>([]);
+  const [casesLoading, setCasesLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -30,6 +33,29 @@ export default function Home() {
       }
     }
     void loadRecentPosts();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadRecentCases() {
+      try {
+        if (!supabase) return;
+        const { data, error } = await supabase
+          .from('cases_clientes')
+          .select('id, nome, cidade, estado, segmento, depoimento, foto_url, publicado')
+          .eq('publicado', true)
+          .order('created_at', { ascending: false })
+          .limit(6);
+        if (error) throw error;
+        if (active) setRecentCases((data || []) as SuccessCase[]);
+      } catch (error) {
+        console.error('Não foi possível carregar os cases de sucesso:', error);
+      } finally {
+        if (active) setCasesLoading(false);
+      }
+    }
+    void loadRecentCases();
     return () => { active = false; };
   }, []);
 
@@ -186,6 +212,52 @@ export default function Home() {
               <span key={item}>{item}</span>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section className="section" id="cases-sucesso">
+        <div className="wrap">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 36, alignItems: 'center', marginBottom: 34 }}>
+            <div>
+              <span className="eyebrow blue">HISTÓRIAS DE SUCESSO</span>
+              <h2 style={{ margin: '10px 0 0', fontSize: 'clamp(30px, 4vw, 42px)', lineHeight: 1.12, color: '#26364b' }}>Empresas que confiam na Alpha ERP</h2>
+            </div>
+            <p style={{ margin: 0, color: '#526174', fontSize: 20, lineHeight: 1.55, textAlign: 'right' }}>Conheça empresas que utilizam nossas soluções para organizar a gestão e melhorar os resultados dos seus negócios.</p>
+          </div>
+
+          {casesLoading ? (
+            <p className="muted">Carregando histórias de sucesso...</p>
+          ) : recentCases.length === 0 ? (
+            <p className="muted">Em breve, você poderá conhecer aqui as histórias dos clientes Alpha ERP.</p>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 28, alignItems: 'stretch' }}>
+              <Link href="/cases" style={{ position: 'relative', display: 'block', minHeight: 300, overflow: 'hidden', borderRadius: 14, background: '#082b65', color: '#fff', textDecoration: 'none' }}>
+                {recentCases[0].foto_url ? (
+                  <img src={recentCases[0].foto_url} alt={`Case ${recentCases[0].nome}`} loading="lazy" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.72 }} />
+                ) : (
+                  <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg, #082b65, #168bd2)', fontSize: 38, fontWeight: 800 }}>ALPHA ERP</div>
+                )}
+                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(0deg, rgba(3,18,42,.88), rgba(3,18,42,0.02) 75%)' }} />
+                <div style={{ position: 'absolute', left: 24, right: 24, bottom: 24 }}>
+                  <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase' }}>CASE DE SUCESSO</span>
+                  <h3 style={{ margin: '8px 0', fontSize: 27, lineHeight: 1.2 }}>{recentCases[0].nome}</h3>
+                  <p style={{ margin: 0, color: '#e5edf8' }}>{[recentCases[0].cidade, recentCases[0].estado].filter(Boolean).join(' / ')}{recentCases[0].segmento ? ` • ${recentCases[0].segmento}` : ''}</p>
+                </div>
+              </Link>
+
+              <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 16 }}>
+                {recentCases.slice(1, 5).map((item) => (
+                  <Link key={item.id} href="/cases" style={{ display: 'flex', alignItems: 'center', gap: 16, minHeight: 72, padding: 12, borderBottom: '1px solid #e5eaf0', color: 'inherit', textDecoration: 'none' }}>
+                    {item.foto_url ? <img src={item.foto_url} alt="" loading="lazy" style={{ width: 92, height: 68, borderRadius: 9, objectFit: 'cover', flexShrink: 0 }} /> : <div style={{ width: 92, height: 68, borderRadius: 9, background: 'linear-gradient(135deg, #082b65, #168bd2)', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800, flexShrink: 0 }}>A</div>}
+                    <div><span style={{ color: '#168bd2', fontSize: 11, fontWeight: 800, letterSpacing: 1 }}>CLIENTE ALPHA ERP</span><h3 style={{ margin: '4px 0', color: '#26364b', fontSize: 19 }}>{item.nome}</h3><p style={{ margin: 0, color: '#718096', fontSize: 14 }}>{[item.cidade, item.estado].filter(Boolean).join(' / ')}</p></div>
+                  </Link>
+                ))}
+                <div style={{ textAlign: 'right', paddingTop: 8 }}>
+                  <Link className="btn ghost" href="/cases">Conheça nossos cases →</Link>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
