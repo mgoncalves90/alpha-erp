@@ -348,8 +348,7 @@ export default function Home() {
       </section>
 
       <section className="section" id="parceiros-integracoes" style={{ paddingTop: 0 }}>
-        <div className="wrap">
-          <div style={{ background: 'linear-gradient(120deg, #082b65 0%, #1266d6 55%, #168bd2 100%)', color: '#fff', borderRadius: 16, padding: 'clamp(28px, 5vw, 64px)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 28, alignItems: 'center', marginBottom: 42 }}>
+        <div style={{ width: '100%', background: 'linear-gradient(120deg, #082b65 0%, #1266d6 55%, #168bd2 100%)', color: '#fff', borderRadius: 0, padding: 'clamp(32px, 5vw, 72px) max(24px, calc((100vw - 1200px) / 2))', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 28, alignItems: 'center', marginBottom: 42, boxSizing: 'border-box' }}>
             <div>
               <span style={{ display: 'block', width: 80, height: 2, background: '#fff', marginBottom: 28 }} />
               <h2 style={{ color: '#fff', fontSize: 'clamp(32px, 4vw, 48px)', lineHeight: 1.1, margin: 0 }}>Parceiros e integrações</h2>
@@ -358,7 +357,8 @@ export default function Home() {
               <h3 style={{ color: '#fff', fontSize: 'clamp(22px, 2.5vw, 30px)', lineHeight: 1.2, margin: '0 0 16px' }}>Amplie as possibilidades da sua empresa com as integrações da Alpha ERP</h3>
               <p style={{ color: 'rgba(255,255,255,.9)', margin: 0 }}>Conheça nossos parceiros e soluções integradas. Quer integrar sua solução? <a href="https://wa.me/5567981410348?text=Ol%C3%A1!%20Gostaria%20de%20conversar%20sobre%20uma%20integra%C3%A7%C3%A3o%20com%20a%20Alpha%20ERP." target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: 'underline', fontWeight: 700 }}>Envie uma mensagem</a>.</p>
             </div>
-          </div>
+        </div>
+        <div className="wrap">
           {partnersLoading ? (
             <p className="muted">Carregando parceiros...</p>
           ) : partners.length === 0 ? (
