@@ -228,15 +228,32 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="section pale">
+      <section
+        className="section"
+        style={{
+          background: 'linear-gradient(115deg, #082b65 0%, #104b91 52%, #168bd2 100%)',
+          paddingTop: 'clamp(56px, 7vw, 88px)',
+          paddingBottom: 'clamp(56px, 7vw, 88px)',
+        }}
+      >
         <div className="wrap">
-          <div className="sectionhead">
-            <span className="eyebrow blue">SEGMENTOS</span>
-            <h2>Uma solução para diferentes negócios</h2>
+          <div className="sectionhead" style={{ textAlign: 'center' }}>
+            <span className="eyebrow" style={{ color: '#ffffff', opacity: 0.9 }}>SEGMENTOS</span>
+            <h2 style={{ color: '#ffffff' }}>Uma solução para diferentes negócios</h2>
           </div>
-          <div className="tags">
+          <div className="tags" style={{ justifyContent: 'center', gap: 12 }}>
             {['Supermercados', 'Boutiques', 'Padarias', 'Restaurantes', 'Conveniências', 'Oficinas mecânicas', 'Autopeças'].map((item) => (
-              <span key={item}>{item}</span>
+              <span
+                key={item}
+                style={{
+                  background: '#ffffff',
+                  color: '#082b65',
+                  border: '1px solid rgba(255,255,255,.7)',
+                  boxShadow: '0 5px 16px rgba(0, 12, 40, .12)',
+                }}
+              >
+                {item}
+              </span>
             ))}
           </div>
         </div>
