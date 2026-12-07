@@ -332,7 +332,7 @@ export default function Home() {
 
       <section className="section" id="parceiros-integracoes" style={{ paddingTop: 0 }}>
         <div className="wrap">
-          <div style={{ background: '#168bd2', color: '#fff', borderRadius: 16, padding: 'clamp(28px, 5vw, 64px)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 28, alignItems: 'center', marginBottom: 42 }}>
+          <div style={{ background: 'linear-gradient(120deg, #082b65 0%, #1266d6 55%, #168bd2 100%)', color: '#fff', borderRadius: 16, padding: 'clamp(28px, 5vw, 64px)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 28, alignItems: 'center', marginBottom: 42 }}>
             <div>
               <span style={{ display: 'block', width: 80, height: 2, background: '#fff', marginBottom: 28 }} />
               <h2 style={{ color: '#fff', fontSize: 'clamp(32px, 4vw, 48px)', lineHeight: 1.1, margin: 0 }}>Parceiros e integrações</h2>
