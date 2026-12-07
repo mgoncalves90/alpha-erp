@@ -6,12 +6,15 @@ import { supabase } from '@/lib/supabase';
 
 type BlogPost = { id: string; titulo: string; slug?: string | null; resumo?: string | null; imagem_url?: string | null; created_at?: string | null; publicado?: boolean | null };
 type SuccessCase = { id: string; nome: string; cidade?: string | null; estado?: string | null; segmento?: string | null; depoimento?: string | null; foto_url?: string | null; publicado?: boolean | null; destaque?: boolean | null };
+type Partner = { id: string; nome: string; descricao?: string | null; categoria?: string | null; logo_url?: string | null; site_url?: string | null; ordem?: number | null };
 
 export default function Home() {
   const [recentPosts, setRecentPosts] = useState<BlogPost[]>([]);
   const [postsLoading, setPostsLoading] = useState(true);
   const [recentCases, setRecentCases] = useState<SuccessCase[]>([]);
   const [casesLoading, setCasesLoading] = useState(true);
+  const [partners, setPartners] = useState<Partner[]>([]);
+  const [partnersLoading, setPartnersLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -57,6 +60,29 @@ export default function Home() {
       }
     }
     void loadRecentCases();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadPartners() {
+      try {
+        if (!supabase) return;
+        const { data, error } = await supabase
+          .from('site_partners')
+          .select('id, nome, descricao, categoria, logo_url, site_url, ordem')
+          .eq('publicado', true)
+          .order('ordem', { ascending: true })
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        if (active) setPartners((data || []) as Partner[]);
+      } catch (error) {
+        console.error('Não foi possível carregar parceiros e integrações:', error);
+      } finally {
+        if (active) setPartnersLoading(false);
+      }
+    }
+    void loadPartners();
     return () => { active = false; };
   }, []);
 
@@ -301,6 +327,44 @@ export default function Home() {
           <div style={{ marginTop: 26, textAlign: 'center' }}>
             <Link className="btn ghost" href="/blog">Ver todas as postagens</Link>
           </div>
+        </div>
+      </section>
+
+      <section className="section" id="parceiros-integracoes" style={{ paddingTop: 0 }}>
+        <div className="wrap">
+          <div style={{ background: '#168bd2', color: '#fff', borderRadius: 16, padding: 'clamp(28px, 5vw, 64px)', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 28, alignItems: 'center', marginBottom: 42 }}>
+            <div>
+              <span style={{ display: 'block', width: 80, height: 2, background: '#fff', marginBottom: 28 }} />
+              <h2 style={{ color: '#fff', fontSize: 'clamp(32px, 4vw, 48px)', lineHeight: 1.1, margin: 0 }}>Parceiros e integrações</h2>
+            </div>
+            <div>
+              <h3 style={{ color: '#fff', fontSize: 'clamp(22px, 2.5vw, 30px)', lineHeight: 1.2, margin: '0 0 16px' }}>Amplie as possibilidades da sua empresa com as integrações da Alpha ERP</h3>
+              <p style={{ color: 'rgba(255,255,255,.9)', margin: 0 }}>Conheça nossos parceiros e soluções integradas. Quer integrar sua solução? <a href="https://wa.me/5567981410348?text=Ol%C3%A1!%20Gostaria%20de%20conversar%20sobre%20uma%20integra%C3%A7%C3%A3o%20com%20a%20Alpha%20ERP." target="_blank" rel="noreferrer" style={{ color: '#fff', textDecoration: 'underline', fontWeight: 700 }}>Envie uma mensagem</a>.</p>
+            </div>
+          </div>
+          {partnersLoading ? (
+            <p className="muted">Carregando parceiros...</p>
+          ) : partners.length === 0 ? (
+            <p className="muted">Em breve, novidades sobre nossos parceiros e integrações.</p>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 22 }}>
+              {partners.map((partner) => {
+                const content = (
+                  <article key={partner.id} style={{ minHeight: 190, background: '#fff', border: '1px solid #e5eaf0', borderRadius: 12, padding: 24, display: 'grid', gridTemplateColumns: 'minmax(110px,  .8fr) minmax(0, 1.2fr)', gap: 22, alignItems: 'center', boxShadow: '0 6px 20px rgba(15,35,65,.05)' }}>
+                    <div style={{ minHeight: 100, display: 'grid', placeItems: 'center' }}>
+                      {partner.logo_url ? <img src={partner.logo_url} alt={`Logo ${partner.nome}`} loading="lazy" style={{ maxWidth: '100%', maxHeight: 105, objectFit: 'contain' }} /> : <strong style={{ color: '#168bd2', fontSize: 22, textAlign: 'center' }}>{partner.nome}</strong>}
+                    </div>
+                    <div>
+                      {partner.categoria && <span style={{ color: '#168bd2', fontSize: 11, fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase' }}>{partner.categoria}</span>}
+                      <h3 style={{ color: '#26364b', margin: '5px 0 8px', fontSize: 22 }}>{partner.nome}</h3>
+                      {partner.descricao && <p style={{ color: '#607086', margin: 0, lineHeight: 1.55 }}>{partner.descricao}</p>}
+                    </div>
+                  </article>
+                );
+                return partner.site_url ? <a key={partner.id} href={partner.site_url} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>{content}</a> : content;
+              })}
+            </div>
+          )}
         </div>
       </section>
 
