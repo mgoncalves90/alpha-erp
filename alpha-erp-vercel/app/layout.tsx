@@ -44,6 +44,8 @@ export default function RootLayout({
             <span>© {new Date().getFullYear()} Alpha Sistemas</span>
           </div>
         </footer>
+
+        <FloatingSocial />
       </body>
     </html>
   );
