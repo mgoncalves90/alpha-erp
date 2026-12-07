@@ -15,6 +15,7 @@ export default function Home() {
   const [casesLoading, setCasesLoading] = useState(true);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [partnersLoading, setPartnersLoading] = useState(true);
+  const [activeSolution, setActiveSolution] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -207,21 +208,166 @@ export default function Home() {
           <div className="sectionhead">
             <span className="eyebrow blue">SOLUÇÕES</span>
             <h2>Tecnologia para acompanhar o seu negócio</h2>
-            <p>Recursos para organizar a operação e ganhar praticidade no dia a dia.</p>
-          </div>
-          <div className="cards">
+            <p>Recursos para           <div
+            className="cards"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
+              gap: 18,
+              alignItems: 'stretch',
+            }}
+          >
             {[
-              ['🧾', 'Emissão fiscal', 'Emissão de NFe e NFCe para apoiar a rotina fiscal.'],
-              ['📦', 'Controle de estoque', 'Acompanhe produtos e movimentações.'],
-              ['🛒', 'Vendas e caixa', 'Organize vendas e acompanhe a operação comercial.'],
-              ['💳', 'Pagamentos integrados', 'Integrações com meios de pagamento e maquininhas compatíveis.'],
-              ['📲', 'WhatsApp e PIX', 'Recursos para facilitar comunicação e recebimentos.'],
-              ['🍽️', 'Restaurantes', 'Controle de mesas, atendimento e aplicativo para garçom.']
-            ].map(([icon, title, description]) => (
-              <article className="card" key={title}>
-                <div className="ico">{icon}</div>
-                <h3>{title}</h3>
-                <p>{description}</p>
+              {
+                icon: '🧾',
+                title: 'Emissão fiscal',
+                description: 'Emissão de NFe e NFCe para apoiar a rotina fiscal.',
+                improvements: [
+                  'Emita documentos fiscais dentro do fluxo de vendas.',
+                  'Reduza tarefas manuais e retrabalho na rotina fiscal.',
+                  'Tenha mais organização das operações e dos registros fiscais.',
+                ],
+              },
+              {
+                icon: '📦',
+                title: 'Controle de estoque',
+                description: 'Acompanhe produtos e movimentações.',
+                improvements: [
+                  'Acompanhe entradas, saídas e saldo dos produtos.',
+                  'Tenha mais visibilidade sobre a movimentação do estoque.',
+                  'Facilite conferências e identificação de necessidades de reposição.',
+                ],
+              },
+              {
+                icon: '🛒',
+                title: 'Vendas e caixa',
+                description: 'Organize vendas e acompanhe a operação comercial.',
+                improvements: [
+                  'Centralize os registros das vendas e operações de caixa.',
+                  'Consulte movimentações para acompanhar o desempenho comercial.',
+                  'Ganhe agilidade no atendimento e na rotina da equipe.',
+                ],
+              },
+              {
+                icon: '💳',
+                title: 'Pagamentos integrados',
+                description: 'Integrações com meios de pagamento e maquininhas compatíveis.',
+                improvements: [
+                  'Conecte o processo de venda aos meios de pagamento compatíveis.',
+                  'Evite etapas repetitivas na finalização das vendas.',
+                  'Facilite a conferência dos recebimentos da operação.',
+                ],
+              },
+              {
+                icon: '📲',
+                title: 'WhatsApp e PIX',
+                description: 'Recursos para facilitar comunicação e recebimentos.',
+                improvements: [
+                  'Facilite o contato com clientes pelo WhatsApp.',
+                  'Ofereça praticidade no recebimento via PIX.',
+                  'Organize melhor a comunicação e o fluxo de recebimentos.',
+                ],
+              },
+              {
+                icon: '🍽️',
+                title: 'Restaurantes',
+                description: 'Controle de mesas, atendimento e aplicativo para garçom.',
+                improvements: [
+                  'Organize mesas e pedidos em um fluxo de atendimento.',
+                  'Apoie a equipe com aplicativo para garçom.',
+                  'Acompanhe os pedidos e facilite a comunicação entre atendimento e operação.',
+                ],
+              },
+            ].map(({ icon, title, description, improvements }) => {
+              const expanded = activeSolution === title;
+              return (
+                <article
+                  className="card"
+                  key={title}
+                  tabIndex={0}
+                  aria-expanded={expanded}
+                  onMouseEnter={() => setActiveSolution(title)}
+                  onMouseLeave={() => setActiveSolution(null)}
+                  onFocus={() => setActiveSolution(title)}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      setActiveSolution(null);
+                    }
+                  }}
+                  onClick={() => setActiveSolution(expanded ? null : title)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      setActiveSolution(expanded ? null : title);
+                    }
+                  }}
+                  style={{
+                    position: 'relative',
+                    zIndex: expanded ? 2 : 1,
+                    minWidth: 0,
+                    padding: 24,
+                    border: expanded ? '1px solid #168bd2' : '1px solid #e1e7ee',
+                    borderRadius: 16,
+                    background: '#fff',
+                    boxShadow: expanded
+                      ? '0 18px 38px rgba(8, 43, 101, .16)'
+                      : '0 5px 18px rgba(15, 35, 65, .05)',
+                    transform: expanded ? 'scale(1.035)' : 'scale(1)',
+                    transition: 'transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease',
+                    cursor: 'pointer',
+                    outline: 'none',
+                  }}
+                >
+                  <div
+                    className="ico"
+                    style={{
+                      width: 48,
+                      height: 48,
+                      display: 'grid',
+                      placeItems: 'center',
+                      borderRadius: 12,
+                      background: '#edf5ff',
+                      fontSize: 25,
+                      marginBottom: 14,
+                    }}
+                  >
+                    {icon}
+                  </div>
+                  <h3 style={{ margin: '0 0 12px', color: '#12345b', fontSize: 19 }}>
+                    {title}
+                  </h3>
+                  <p style={{ margin: 0, color: '#607086', lineHeight: 1.6 }}>
+                    {description}
+                  </p>
+                  <div
+                    aria-hidden={!expanded}
+                    style={{
+                      display: 'grid',
+                      gridTemplateRows: expanded ? '1fr' : '0fr',
+                      opacity: expanded ? 1 : 0,
+                      transition: 'grid-template-rows 220ms ease, opacity 180ms ease',
+                    }}
+                  >
+                    <div style={{ overflow: 'hidden' }}>
+                      <div style={{ borderTop: '1px solid #e6edf5', marginTop: 16, paddingTop: 14 }}>
+                        <strong style={{ display: 'block', color: '#168bd2', fontSize: 14, marginBottom: 9 }}>
+                          Melhorias para sua empresa
+                        </strong>
+                        <ul style={{ margin: 0, paddingLeft: 18, color: '#526174', fontSize: 14, lineHeight: 1.55 }}>
+                          {improvements.map((item) => (
+                            <li key={item} style={{ marginBottom: 6 }}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                  <span style={{ display: 'block', marginTop: 14, color: '#168bd2', fontSize: 12, fontWeight: 700 }}>
+                    {expanded ? 'Recolher' : 'Passe o mouse ou toque para ver melhorias'} 
+                  </span>
+                </article>
+              );
+            })}
+          </div>p>{description}</p>
               </article>
             ))}
           </div>
