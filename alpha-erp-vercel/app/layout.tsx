@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Script from 'next/script';
 import './globals.css';
 import Header from '@/components/Header';
+import FloatingSocial from '@/components/FloatingSocial';
 
 const GA_MEASUREMENT_ID = 'G-9D37XZNM8G';
 
