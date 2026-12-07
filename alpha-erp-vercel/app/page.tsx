@@ -198,17 +198,15 @@ export default function Home() {
               <div><small>PAGAMENTOS</small><b>Integrados</b></div>
             </div>
             <div className="bars"><i /><i /><i /><i /><i /><i /><i /></div>
-            <small className="muted">Painel ilustrativo de gestão</small>
-          </div>
-        </div>
-      </section>
-
-      <section className="section" id="solucoes">
+            <small className="muted">Painel ilu      <section className="section" id="solucoes">
         <div className="wrap">
           <div className="sectionhead">
             <span className="eyebrow blue">SOLUÇÕES</span>
             <h2>Tecnologia para acompanhar o seu negócio</h2>
-            <p>Recursos para           <div
+            <p>Recursos para organizar a operação e ganhar praticidade no dia a dia.</p>
+          </div>
+
+          <div
             className="cards"
             style={{
               display: 'grid',
@@ -362,14 +360,11 @@ export default function Home() {
                     </div>
                   </div>
                   <span style={{ display: 'block', marginTop: 14, color: '#168bd2', fontSize: 12, fontWeight: 700 }}>
-                    {expanded ? 'Recolher' : 'Passe o mouse ou toque para ver melhorias'} 
+                    {expanded ? 'Recolher' : 'Passe o mouse ou toque para ver melhorias'}
                   </span>
                 </article>
               );
             })}
-          </div>p>{description}</p>
-              </article>
-            ))}
           </div>
         </div>
       </section>
