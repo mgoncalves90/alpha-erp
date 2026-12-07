@@ -198,7 +198,12 @@ export default function Home() {
               <div><small>PAGAMENTOS</small><b>Integrados</b></div>
             </div>
             <div className="bars"><i /><i /><i /><i /><i /><i /><i /></div>
-            <small className="muted">Painel ilu      <section className="section" id="solucoes">
+            <small className="muted">Painel ilustrativo de gestão</small>
+          </div>
+        </div>
+      </section>
+
+      <section className="section" id="solucoes">
         <div className="wrap">
           <div className="sectionhead">
             <span className="eyebrow blue">SOLUÇÕES</span>
