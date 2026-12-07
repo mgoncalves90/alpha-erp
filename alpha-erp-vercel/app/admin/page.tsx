@@ -19,6 +19,11 @@ type Row = {
   legenda?: string;
   publicado?: boolean;
   destaque?: boolean;
+  descricao?: string;
+  categoria?: string;
+  logo_url?: string;
+  site_url?: string;
+  ordem?: number;
   [key: string]: unknown;
 };
 
@@ -31,9 +36,11 @@ export default function Admin() {
   const [cases, setCases] = useState<Row[]>([]);
   const [posts, setPosts] = useState<Row[]>([]);
   const [insta, setInsta] = useState<Row[]>([]);
+  const [partners, setPartners] = useState<Row[]>([]);
   const [editCase, setEditCase] = useState<string | null>(null);
   const [editPost, setEditPost] = useState<string | null>(null);
   const [editInsta, setEditInsta] = useState<string | null>(null);
+  const [editPartner, setEditPartner] = useState<string | null>(null);
 
   useEffect(() => {
     const client = supabase;
@@ -70,18 +77,20 @@ export default function Admin() {
   async function refresh() {
     const client = supabase;
     if (client === null) return;
-    const [caseResult, postResult, instaResult] = await Promise.all([
+    const [caseResult, postResult, instaResult, partnersResult] = await Promise.all([
       client.from('cases_clientes').select('*').order('created_at', { ascending: false }),
       client.from('blog_posts').select('*').order('created_at', { ascending: false }),
       client.from('instagram_posts').select('*').order('created_at', { ascending: false }),
+      client.from('site_partners').select('*').order('ordem', { ascending: true }).order('created_at', { ascending: false }),
     ]);
-    if (caseResult.error || postResult.error || instaResult.error) {
-      setNotice(caseResult.error?.message || postResult.error?.message || instaResult.error?.message || 'Erro ao carregar conteúdo.');
+    if (caseResult.error || postResult.error || instaResult.error || partnersResult.error) {
+      setNotice(caseResult.error?.message || postResult.error?.message || instaResult.error?.message || partnersResult.error?.message || 'Erro ao carregar conteúdo.');
       return;
     }
     setCases((caseResult.data || []) as Row[]);
     setPosts((postResult.data || []) as Row[]);
     setInsta((instaResult.data || []) as Row[]);
+    setPartners((partnersResult.data || []) as Row[]);
   }
 
   useEffect(() => {
@@ -208,6 +217,38 @@ export default function Admin() {
     }
   }
 
+  async function savePartner(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const client = supabase;
+    if (client === null) return;
+    const form = event.currentTarget;
+    try {
+      const values = new FormData(form);
+      const logo = await upload(values.get('logo') as File | null);
+      const rawUrl = String(values.get('site_url') || '').trim();
+      if (rawUrl && !/^https?:\/\//i.test(rawUrl)) throw new Error('O link do parceiro deve começar com https:// ou http://.');
+      const record: Record<string, unknown> = {
+        nome: String(values.get('nome') || '').trim(),
+        descricao: String(values.get('descricao') || '').trim(),
+        categoria: String(values.get('categoria') || '').trim(),
+        site_url: rawUrl || null,
+        ordem: Number(values.get('ordem') || 0),
+        publicado: values.get('publicado') === 'on',
+      };
+      if (logo) record.logo_url = logo;
+      const result = editPartner
+        ? await client.from('site_partners').update(record).eq('id', editPartner)
+        : await client.from('site_partners').insert(record);
+      if (result.error) throw result.error;
+      setNotice(editPartner ? 'Parceiro atualizado!' : 'Parceiro cadastrado!');
+      setEditPartner(null);
+      form.reset();
+      void refresh();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Não foi possível salvar o parceiro.');
+    }
+  }
+
   function fillForm(formId: string, values: Record<string, string | boolean | null | undefined>) {
     const form = document.getElementById(formId) as HTMLFormElement | null;
     if (!form) return;
@@ -220,7 +261,7 @@ export default function Admin() {
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  async function remove(table: 'cases_clientes' | 'blog_posts' | 'instagram_posts', id: string) {
+  async function remove(table: 'cases_clientes' | 'blog_posts' | 'instagram_posts' | 'site_partners', id: string) {
     const client = supabase;
     if (client === null || !window.confirm('Excluir este registro?')) return;
     const { error } = await client.from(table).delete().eq('id', id);
@@ -297,6 +338,22 @@ export default function Admin() {
               <button className="btn" type="submit">{editInsta ? 'Atualizar publicação' : 'Adicionar publicação'}</button>
             </form>
             <div className="listmini">{insta.map((item) => <div key={item.id}>{item.url}<span><button type="button" onClick={() => { setEditInsta(item.id); fillForm('instagram-editor', { url: item.url, legenda: item.legenda, publicado: item.publicado }); }}>Editar</button> <button type="button" onClick={() => void remove('instagram_posts', item.id)}>Excluir</button></span></div>)}</div>
+          </section>
+          <section className="formbox">
+            <h2>Parceiros e integrações</h2>
+            <p>Cadastre parceiros, logotipos e integrações que serão exibidos na página inicial.</p>
+            <form id="partner-editor" onSubmit={savePartner}>
+              <label>Nome do parceiro<input name="nome" required /></label>
+              <label>Categoria<input name="categoria" placeholder="CRM, Pagamentos, Fiscal, Automação..." /></label>
+              <label>Descrição<textarea name="descricao" rows={3} placeholder="Descreva a parceria ou integração." /></label>
+              <label>Logotipo (JPG, PNG ou WebP, até 5 MB)<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" /></label>
+              <label>Site do parceiro (opcional)<input name="site_url" type="url" placeholder="https://..." /></label>
+              <label>Ordem de exibição<input name="ordem" type="number" min="0" defaultValue="0" /></label>
+              <label className="check"><input name="publicado" type="checkbox" defaultChecked /> Publicar na página inicial</label>
+              <button className="btn" type="submit">{editPartner ? 'Atualizar parceiro' : 'Salvar parceiro'}</button>
+              {editPartner && <button className="btn ghost" type="button" onClick={() => { setEditPartner(null); (document.getElementById('partner-editor') as HTMLFormElement | null)?.reset(); }}>Cancelar edição</button>}
+            </form>
+            <div className="listmini">{partners.map((item) => <div key={item.id}>{item.nome} — {item.categoria || 'Sem categoria'} {item.publicado ? '• Publicado' : '• Oculto'}<span><button type="button" onClick={() => { setEditPartner(item.id); fillForm('partner-editor', { nome: item.nome, categoria: item.categoria, descricao: item.descricao, site_url: item.site_url, ordem: String(item.ordem ?? 0), publicado: item.publicado }); }}>Editar</button> <button type="button" onClick={() => void remove('site_partners', item.id)}>Excluir</button></span></div>)}</div>
           </section>
         </div>
       </div>
