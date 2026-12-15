@@ -27,9 +27,6 @@ type Row = {
   arquivo_url?: string;
   arquivo_nome?: string;
   tamanho_bytes?: number;
-  arquivo_url?: string;
-  arquivo_nome?: string;
-  tamanho_bytes?: number;
   [key: string]: unknown;
 };
 
@@ -43,7 +40,6 @@ export default function Admin() {
   const [posts, setPosts] = useState<Row[]>([]);
   const [insta, setInsta] = useState<Row[]>([]);
   const [partners, setPartners] = useState<Row[]>([]);
-  const [downloads, setDownloads] = useState<Row[]>([]);
   const [downloads, setDownloads] = useState<Row[]>([]);
   const [editCase, setEditCase] = useState<string | null>(null);
   const [editPost, setEditPost] = useState<string | null>(null);
@@ -100,7 +96,6 @@ export default function Admin() {
     setPosts((postResult.data || []) as Row[]);
     setInsta((instaResult.data || []) as Row[]);
     setPartners((partnersResult.data || []) as Row[]);
-    setDownloads((downloadsResult.data || []) as Row[]);
     setDownloads((downloadsResult.data || []) as Row[]);
   }
 
