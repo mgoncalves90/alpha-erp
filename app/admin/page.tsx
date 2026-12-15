@@ -136,67 +136,63 @@ export default function Admin() {
     const form = event.currentTarget;
     const client = supabase;
     if (!client) {
-      setNotice('Conexão com o Supabase não configurada. Confira as variáveis NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY na Vercel.');
+      setNotice('Conexão com o Supabase não configurada. Confira as variáveis na Vercel.');
       return;
     }
     if (downloadSubmitting) return;
 
     setDownloadSubmitting(true);
-    setNotice('Preparando o envio do arquivo...');
+    setNotice('Validando link do arquivo...');
     try {
       const { data: authData, error: authError } = await client.auth.getUser();
       if (authError) throw new Error(`Falha ao verificar o login: ${authError.message}`);
       const currentEmail = authData.user?.email?.toLowerCase();
-      if (!currentEmail || currentEmail !== adminEmail) {
-        throw new Error('Sua sessão não está autorizada para enviar arquivos. Saia do painel e entre novamente com o e-mail administrador.');
+      if (!currentEmail || currentEmail !== adminEmail.toLowerCase()) {
+        throw new Error('Sua sessão não está autorizada. Saia do painel e entre novamente com o e-mail administrador.');
       }
 
       const values = new FormData(form);
       const nome = String(values.get('nome') || '').trim();
+      const link = String(values.get('arquivo_url') || '').trim();
+      const arquivoNome = String(values.get('arquivo_nome') || '').trim();
+      const tamanhoMbRaw = String(values.get('tamanho_mb') || '').trim();
       if (!nome) throw new Error('Informe o nome que aparecerá no site.');
-      const file = values.get('arquivo');
-      if (!(file instanceof File) || file.size === 0) {
-        throw new Error('Selecione o arquivo que deseja disponibilizar.');
+      if (!link) throw new Error('Cole o link direto do arquivo publicado no GitHub Releases.');
+      let parsed: URL;
+      try { parsed = new URL(link); } catch { throw new Error('Informe um link válido começando com https://.'); }
+      if (parsed.protocol !== 'https:') throw new Error('Por segurança, o link precisa usar HTTPS.');
+      if (!parsed.hostname.toLowerCase().endsWith('github.com')) {
+        throw new Error('Por enquanto, use o link do arquivo publicado em github.com/.../releases/download/.');
       }
-      const maxSize = 200 * 1024 * 1024;
-      if (file.size > maxSize) throw new Error('O arquivo deve ter no máximo 200 MB.');
+      if (!parsed.pathname.includes('/releases/download/')) {
+        throw new Error('Este não parece ser o link direto do arquivo. Abra o GitHub Release e copie o link do instalador em Assets.');
+      }
+      const finalFileName = arquivoNome || decodeURIComponent(parsed.pathname.split('/').pop() || 'arquivo');
+      const tamanhoBytes = tamanhoMbRaw ? Math.round(Number(tamanhoMbRaw) * 1024 * 1024) : null;
+      if (tamanhoMbRaw && (!Number.isFinite(tamanhoBytes) || Number(tamanhoBytes) <= 0)) {
+        throw new Error('Informe um tamanho válido em MB ou deixe o campo vazio.');
+      }
 
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const path = `${crypto.randomUUID()}-${safeName}`;
-      setNotice('Enviando arquivo para o armazenamento...');
-      const { error: uploadError } = await client.storage
-        .from('site-downloads')
-        .upload(path, file, {
-          contentType: file.type || 'application/octet-stream',
-          upsert: false,
-        });
-      if (uploadError) throw new Error(`Falha no envio ao Supabase Storage: ${uploadError.message}`);
-
-      const fileUrl = client.storage.from('site-downloads').getPublicUrl(path).data.publicUrl;
       const record = {
         nome,
         descricao: String(values.get('descricao') || '').trim(),
         categoria: String(values.get('categoria') || '').trim(),
-        arquivo_url: fileUrl,
-        arquivo_path: path,
-        arquivo_nome: file.name,
-        tamanho_bytes: file.size,
+        arquivo_url: link,
+        arquivo_path: 'external-github-release',
+        arquivo_nome: finalFileName,
+        tamanho_bytes: tamanhoBytes,
         publicado: values.get('publicado') === 'on',
       };
 
-      setNotice('Arquivo enviado. Salvando cadastro...');
+      setNotice('Salvando link na Central de Downloads...');
       const { error: insertError } = await client.from('site_downloads').insert(record);
-      if (insertError) {
-        const { error: cleanupError } = await client.storage.from('site-downloads').remove([path]);
-        const cleanupMessage = cleanupError ? ` O arquivo temporário não pôde ser removido: ${cleanupError.message}` : '';
-        throw new Error(`Falha ao cadastrar na tabela site_downloads: ${insertError.message}.${cleanupMessage}`);
-      }
+      if (insertError) throw new Error(`Não foi possível cadastrar o link: ${insertError.message}`);
 
-      setNotice('Arquivo cadastrado com sucesso!');
+      setNotice('Link cadastrado com sucesso! O cliente já poderá baixar pela página pública.');
       form.reset();
       await refresh();
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Não foi possível enviar o arquivo.');
+      setNotice(error instanceof Error ? error.message : 'Não foi possível cadastrar o link.');
     } finally {
       setDownloadSubmitting(false);
     }
@@ -208,7 +204,7 @@ export default function Admin() {
     const path = typeof item.arquivo_path === 'string' ? item.arquivo_path : '';
     const { error } = await client.from('site_downloads').delete().eq('id', item.id);
     if (error) { setNotice(error.message); return; }
-    if (path) await client.storage.from('site-downloads').remove([path]);
+    if (path && path !== 'external-github-release') await client.storage.from('site-downloads').remove([path]);
     setNotice('Download excluído.');
     void refresh();
   }
@@ -430,14 +426,16 @@ export default function Admin() {
           </section>
           <section className="formbox">
             <h2>Central de Downloads</h2>
-            <p>Envie instaladores, atualizações, manuais e outros arquivos para os clientes baixarem no site. Limite por arquivo: 200 MB.</p>
+            <p>Cadastre links de instaladores, atualizações, manuais e outros arquivos publicados no GitHub Releases. O arquivo fica hospedado no GitHub; o site guarda apenas o link.</p>
             <form id="download-editor" onSubmit={saveDownload}>
-              <label>Nome que aparecerá no site<input name="nome" placeholder="Ex.: Instalador Alpha ERP" required /></label>
+              <label>Nome que aparecerá no site<input name="nome" placeholder="Ex.: Instalador Alpha Remote" required /></label>
               <label>Descrição<textarea name="descricao" rows={3} placeholder="Explique para que serve este arquivo." /></label>
               <label>Categoria<input name="categoria" placeholder="Instalador, Atualização, Manual, Driver..." /></label>
-              <label>Arquivo para download<input name="arquivo" type="file" required /></label>
+              <label>Link direto do arquivo (GitHub Releases)<input name="arquivo_url" type="url" placeholder="https://github.com/usuario/repositorio/releases/download/..." required /></label>
+              <label>Nome do arquivo (opcional)<input name="arquivo_nome" placeholder="AlphaRemote_Setup.exe" /></label>
+              <label>Tamanho em MB (opcional)<input name="tamanho_mb" type="number" min="0.01" step="0.01" placeholder="87.7" /></label>
               <label className="check"><input name="publicado" type="checkbox" defaultChecked /> Disponibilizar para os clientes</label>
-              <button className="btn" type="submit" disabled={downloadSubmitting}>{downloadSubmitting ? 'Enviando arquivo...' : 'Enviar e cadastrar arquivo'}</button>
+              <button className="btn" type="submit" disabled={downloadSubmitting}>{downloadSubmitting ? 'Cadastrando link...' : 'Cadastrar link de download'}</button>
             </form>
             <div className="listmini">{downloads.map((item) => <div key={item.id}>{item.nome} — {item.publicado ? 'Publicado' : 'Oculto'}<span><button type="button" onClick={() => void removeDownload(item)}>Excluir</button></span></div>)}</div>
             <p className="muted">A página pública fica em <strong>/downloads</strong>. Arquivos ocultos aparecem apenas neste painel.</p>

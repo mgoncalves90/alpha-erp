@@ -71,3 +71,35 @@ CENTRAL DE DOWNLOADS
 - O script supabase_setup.sql cria a tabela e o bucket site-downloads.
 - Execute novamente o supabase_setup.sql no SQL Editor do Supabase antes de usar o novo recurso.
 - Limite configurado por arquivo: 200 MB (sujeito ao limite vigente do plano Supabase).
+
+CENTRAL DE DOWNLOADS COM CLOUDFLARE R2
+
+A Central de Downloads agora envia os binários diretamente ao Cloudflare R2 usando URL pré-assinada gerada no servidor. O Supabase continua guardando os metadados na tabela public.site_downloads.
+
+Variáveis obrigatórias na Vercel (Project > Settings > Environment Variables):
+- R2_ACCOUNT_ID: ID da conta Cloudflare
+- R2_ACCESS_KEY_ID: Access Key ID de uma chave API do R2
+- R2_SECRET_ACCESS_KEY: Secret Access Key da mesma chave
+- R2_BUCKET_NAME: nome exato do bucket R2
+- R2_PUBLIC_URL: URL pública do bucket (domínio público ou domínio personalizado), sem barra no final
+
+Mantenha também NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY e NEXT_PUBLIC_ADMIN_EMAIL.
+
+Configuração do bucket:
+1. Crie um bucket privado/público conforme a política de publicação desejada. Para esta implementação, o download usa R2_PUBLIC_URL; habilite acesso público de leitura ou configure um domínio público/customizado.
+2. Em Settings > CORS, configure esta regra (substitua pelo domínio real do site):
+[
+  {
+    "AllowedOrigins": ["https://SEU-DOMINIO.com", "https://SEU-PROJETO.vercel.app"],
+    "AllowedMethods": ["PUT", "GET", "HEAD"],
+    "AllowedHeaders": ["Content-Type", "*"],
+    "ExposeHeaders": ["ETag"],
+    "MaxAgeSeconds": 3600
+  }
+]
+3. Crie uma chave API do R2 com permissão Object Read & Write apenas para o bucket usado e informe as credenciais na Vercel. Nunca use essas chaves em variáveis NEXT_PUBLIC_ ou no navegador.
+4. Faça redeploy depois de cadastrar as variáveis.
+
+A API valida o token do Supabase e o e-mail administrador antes de emitir uma URL de upload válida por 15 minutos. O limite de aplicação está em 200 MB; confirme que a franquia/limites da conta R2 comportam o uso.
+
+A exclusão dos registros da tabela permanece no painel. A remoção automática do objeto R2 não está implementada nesta versão; ao excluir um registro, remova também o objeto correspondente no bucket para evitar arquivos órfãos.
