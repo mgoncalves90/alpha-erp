@@ -1,0 +1,6 @@
+'use client';
+import {useEffect,useState} from 'react';import {supabase} from '@/lib/supabase';
+type Insta={id:string;url:string;legenda:string|null};
+export default function Instagram(){const [posts,setPosts]=useState<Insta[]>([]);
+useEffect(()=>{async function run(){if(!supabase)return;const {data}=await supabase.from('instagram_posts').select('*').eq('publicado',true).order('created_at',{ascending:false});setPosts(data||[]);}run();},[]);
+return <main className="section"><div className="wrap"><div className="sectionhead"><span className="eyebrow blue">ACOMPANHE A ALPHA</span><h1>Alpha Sistemas no Instagram</h1><p>Novidades, dicas e conteúdos para ajudar sua empresa.</p><a className="btn" href="https://www.instagram.com/" target="_blank" rel="noreferrer">Visitar Instagram ↗</a></div>{posts.length===0?<div className="empty">As publicações do Instagram adicionadas pelo administrador aparecerão aqui.</div>:<div className="instagrid">{posts.map(p=><article className="instacard" key={p.id}><iframe src={p.url.replace(/\/$/,'')+'/embed'} title="Publicação Instagram" loading="lazy" allowFullScreen/><p>{p.legenda}</p><a href={p.url} target="_blank" rel="noreferrer">Ver no Instagram ↗</a></article>)}</div>}</div></main>}
