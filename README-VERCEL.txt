@@ -62,7 +62,7 @@ CENTRAL DE DOWNLOADS
 - No painel /admin, use a seção Central de Downloads para enviar e publicar arquivos.
 - O script supabase_setup.sql cria a tabela e o bucket site-downloads.
 - Execute novamente o supabase_setup.sql no SQL Editor do Supabase antes de usar o novo recurso.
-- Limite configurado por arquivo: 50 MB (sujeito ao limite vigente do plano Supabase).
+- Limite configurado por arquivo: 200 MB (sujeito ao limite vigente do plano Supabase).
 
 
 CENTRAL DE DOWNLOADS
@@ -70,4 +70,4 @@ CENTRAL DE DOWNLOADS
 - No painel /admin, use a seção Central de Downloads para enviar e publicar arquivos.
 - O script supabase_setup.sql cria a tabela e o bucket site-downloads.
 - Execute novamente o supabase_setup.sql no SQL Editor do Supabase antes de usar o novo recurso.
-- Limite configurado por arquivo: 50 MB (sujeito ao limite vigente do plano Supabase).
+- Limite configurado por arquivo: 200 MB (sujeito ao limite vigente do plano Supabase).

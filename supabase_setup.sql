@@ -77,8 +77,8 @@ using (lower(coalesce(auth.jwt()->>'email','')) = lower('maicomgs@gmail.com'))
 with check (lower(coalesce(auth.jwt()->>'email','')) = lower('maicomgs@gmail.com'));
 
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
-values ('site-downloads','site-downloads',true,52428800,null)
-on conflict(id) do update set public=true,file_size_limit=52428800,allowed_mime_types=null;
+values ('site-downloads','site-downloads',true,209715200,null)
+on conflict(id) do update set public=true,file_size_limit=209715200,allowed_mime_types=null;
 drop policy if exists "public downloads files read" on storage.objects;
 drop policy if exists "admin downloads files upload" on storage.objects;
 drop policy if exists "admin downloads files delete" on storage.objects;

@@ -158,8 +158,8 @@ export default function Admin() {
       if (!(file instanceof File) || file.size === 0) {
         throw new Error('Selecione o arquivo que deseja disponibilizar.');
       }
-      const maxSize = 50 * 1024 * 1024;
-      if (file.size > maxSize) throw new Error('O arquivo deve ter no máximo 50 MB.');
+      const maxSize = 200 * 1024 * 1024;
+      if (file.size > maxSize) throw new Error('O arquivo deve ter no máximo 200 MB.');
 
       const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const path = `${crypto.randomUUID()}-${safeName}`;
@@ -430,7 +430,7 @@ export default function Admin() {
           </section>
           <section className="formbox">
             <h2>Central de Downloads</h2>
-            <p>Envie instaladores, atualizações, manuais e outros arquivos para os clientes baixarem no site. Limite por arquivo: 50 MB.</p>
+            <p>Envie instaladores, atualizações, manuais e outros arquivos para os clientes baixarem no site. Limite por arquivo: 200 MB.</p>
             <form id="download-editor" onSubmit={saveDownload}>
               <label>Nome que aparecerá no site<input name="nome" placeholder="Ex.: Instalador Alpha ERP" required /></label>
               <label>Descrição<textarea name="descricao" rows={3} placeholder="Explique para que serve este arquivo." /></label>
