@@ -24,6 +24,12 @@ type Row = {
   logo_url?: string;
   site_url?: string;
   ordem?: number;
+  arquivo_url?: string;
+  arquivo_nome?: string;
+  tamanho_bytes?: number;
+  arquivo_url?: string;
+  arquivo_nome?: string;
+  tamanho_bytes?: number;
   [key: string]: unknown;
 };
 
@@ -37,6 +43,8 @@ export default function Admin() {
   const [posts, setPosts] = useState<Row[]>([]);
   const [insta, setInsta] = useState<Row[]>([]);
   const [partners, setPartners] = useState<Row[]>([]);
+  const [downloads, setDownloads] = useState<Row[]>([]);
+  const [downloads, setDownloads] = useState<Row[]>([]);
   const [editCase, setEditCase] = useState<string | null>(null);
   const [editPost, setEditPost] = useState<string | null>(null);
   const [editInsta, setEditInsta] = useState<string | null>(null);
@@ -77,20 +85,23 @@ export default function Admin() {
   async function refresh() {
     const client = supabase;
     if (client === null) return;
-    const [caseResult, postResult, instaResult, partnersResult] = await Promise.all([
+    const [caseResult, postResult, instaResult, partnersResult, downloadsResult] = await Promise.all([
       client.from('cases_clientes').select('*').order('created_at', { ascending: false }),
       client.from('blog_posts').select('*').order('created_at', { ascending: false }),
       client.from('instagram_posts').select('*').order('created_at', { ascending: false }),
       client.from('site_partners').select('*').order('ordem', { ascending: true }).order('created_at', { ascending: false }),
+      client.from('site_downloads').select('*').order('created_at', { ascending: false }),
     ]);
-    if (caseResult.error || postResult.error || instaResult.error || partnersResult.error) {
-      setNotice(caseResult.error?.message || postResult.error?.message || instaResult.error?.message || partnersResult.error?.message || 'Erro ao carregar conteúdo.');
+    if (caseResult.error || postResult.error || instaResult.error || partnersResult.error || downloadsResult.error) {
+      setNotice(caseResult.error?.message || postResult.error?.message || instaResult.error?.message || partnersResult.error?.message || downloadsResult.error?.message || 'Erro ao carregar conteúdo.');
       return;
     }
     setCases((caseResult.data || []) as Row[]);
     setPosts((postResult.data || []) as Row[]);
     setInsta((instaResult.data || []) as Row[]);
     setPartners((partnersResult.data || []) as Row[]);
+    setDownloads((downloadsResult.data || []) as Row[]);
+    setDownloads((downloadsResult.data || []) as Row[]);
   }
 
   useEffect(() => {
@@ -122,6 +133,56 @@ export default function Admin() {
     const { error } = await client.storage.from('site-media').upload(path, file);
     if (error) throw error;
     return client.storage.from('site-media').getPublicUrl(path).data.publicUrl;
+  }
+
+  async function saveDownload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const client = supabase;
+    if (!client) return;
+    const form = event.currentTarget;
+    try {
+      const values = new FormData(form);
+      const file = values.get('arquivo') as File | null;
+      if (!file || file.size === 0) throw new Error('Selecione o arquivo que deseja disponibilizar.');
+      const maxSize = 50 * 1024 * 1024;
+      if (file.size > maxSize) throw new Error('O arquivo deve ter no máximo 50 MB.');
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const path = `${crypto.randomUUID()}-${safeName}`;
+      const { error: uploadError } = await client.storage.from('site-downloads').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+      if (uploadError) throw uploadError;
+      const fileUrl = client.storage.from('site-downloads').getPublicUrl(path).data.publicUrl;
+      const record = {
+        nome: String(values.get('nome') || '').trim(),
+        descricao: String(values.get('descricao') || '').trim(),
+        categoria: String(values.get('categoria') || '').trim(),
+        arquivo_url: fileUrl,
+        arquivo_path: path,
+        arquivo_nome: file.name,
+        tamanho_bytes: file.size,
+        publicado: values.get('publicado') === 'on',
+      };
+      const { error } = await client.from('site_downloads').insert(record);
+      if (error) {
+        await client.storage.from('site-downloads').remove([path]);
+        throw error;
+      }
+      setNotice('Arquivo cadastrado com sucesso!');
+      form.reset();
+      void refresh();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Não foi possível enviar o arquivo.');
+    }
+  }
+
+  async function removeDownload(item: Row) {
+    const client = supabase;
+    if (!client || !window.confirm(`Excluir o download "${item.nome}"?`)) return;
+    const path = typeof item.arquivo_path === 'string' ? item.arquivo_path : '';
+    const { error } = await client.from('site_downloads').delete().eq('id', item.id);
+    if (error) { setNotice(error.message); return; }
+    if (path) await client.storage.from('site-downloads').remove([path]);
+    setNotice('Download excluído.');
+    void refresh();
   }
 
   async function saveCase(event: FormEvent<HTMLFormElement>) {
@@ -338,6 +399,20 @@ export default function Admin() {
               <button className="btn" type="submit">{editInsta ? 'Atualizar publicação' : 'Adicionar publicação'}</button>
             </form>
             <div className="listmini">{insta.map((item) => <div key={item.id}>{item.url}<span><button type="button" onClick={() => { setEditInsta(item.id); fillForm('instagram-editor', { url: item.url, legenda: item.legenda, publicado: item.publicado }); }}>Editar</button> <button type="button" onClick={() => void remove('instagram_posts', item.id)}>Excluir</button></span></div>)}</div>
+          </section>
+          <section className="formbox">
+            <h2>Central de Downloads</h2>
+            <p>Envie instaladores, atualizações, manuais e outros arquivos para os clientes baixarem no site. Limite por arquivo: 50 MB.</p>
+            <form id="download-editor" onSubmit={saveDownload}>
+              <label>Nome que aparecerá no site<input name="nome" placeholder="Ex.: Instalador Alpha ERP" required /></label>
+              <label>Descrição<textarea name="descricao" rows={3} placeholder="Explique para que serve este arquivo." /></label>
+              <label>Categoria<input name="categoria" placeholder="Instalador, Atualização, Manual, Driver..." /></label>
+              <label>Arquivo para download<input name="arquivo" type="file" required /></label>
+              <label className="check"><input name="publicado" type="checkbox" defaultChecked /> Disponibilizar para os clientes</label>
+              <button className="btn" type="submit">Enviar e cadastrar arquivo</button>
+            </form>
+            <div className="listmini">{downloads.map((item) => <div key={item.id}>{item.nome} — {item.publicado ? 'Publicado' : 'Oculto'}<span><button type="button" onClick={() => void removeDownload(item)}>Excluir</button></span></div>)}</div>
+            <p className="muted">A página pública fica em <strong>/downloads</strong>. Arquivos ocultos aparecem apenas neste painel.</p>
           </section>
           <section className="formbox">
             <h2>Parceiros e integrações</h2>
