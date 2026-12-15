@@ -63,15 +63,7 @@ export default async function DownloadsPage() {
           </div>
         )}
       </div>
-      <style jsx>{`
-        .download-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:1000px;margin:0 auto}
-        .download-card{display:flex;align-items:flex-start;gap:16px;padding:22px;background:#fff;border:1px solid #dfe7f1;border-radius:16px;box-shadow:0 8px 25px #10294a08}
-        .download-icon{flex:0 0 48px;height:48px;border-radius:13px;background:#eaf3ff;color:#1266d6;display:grid;place-items:center;font-size:30px;font-weight:800}
-        .download-info{flex:1;min-width:0}.download-info h2{margin:4px 0 7px;color:#082b65;font-size:1.12rem}.download-info p{margin:0 0 9px;color:#63738a;font-size:.92rem}.download-info small{color:#718096}
-        .download-category{color:#1266d6;font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.7px}
-        .download-button{align-self:center;white-space:nowrap;background:#1266d6}
-        @media(max-width:720px){.download-grid{grid-template-columns:1fr}.download-card{flex-wrap:wrap}.download-button{width:100%}}
-      `}</style>
+
     </main>
   );
 }
