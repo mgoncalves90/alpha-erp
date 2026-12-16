@@ -1,6 +1,7 @@
-import { supabase } from '@/lib/supabase';
+'use client';
 
-export const dynamic = 'force-dynamic';
+import { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 
 type Download = {
   id: string;
@@ -8,7 +9,7 @@ type Download = {
   descricao: string | null;
   categoria: string | null;
   arquivo_url: string;
-  arquivo_nome: string;
+  arquivo_nome: string | null;
   tamanho_bytes: number | null;
   created_at: string;
 };
@@ -19,20 +20,43 @@ function formatSize(bytes: number | null) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default async function DownloadsPage() {
-  let files: Download[] = [];
-  let loadError = '';
-  if (supabase) {
-    const { data, error } = await supabase
-      .from('site_downloads')
-      .select('id,nome,descricao,categoria,arquivo_url,arquivo_nome,tamanho_bytes,created_at')
-      .eq('publicado', true)
-      .order('created_at', { ascending: false });
-    if (error) loadError = 'Não foi possível carregar os arquivos neste momento.';
-    else files = (data || []) as Download[];
-  } else {
-    loadError = 'A central de downloads está temporariamente indisponível.';
-  }
+export default function DownloadsPage() {
+  const [files, setFiles] = useState<Download[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadDownloads() {
+      if (!supabase) {
+        if (active) {
+          setLoadError('A central de downloads está temporariamente indisponível. Confira a configuração do Supabase.');
+          setLoading(false);
+        }
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from('site_downloads')
+        .select('id,nome,descricao,categoria,arquivo_url,arquivo_nome,tamanho_bytes,created_at')
+        .eq('publicado', true)
+        .order('created_at', { ascending: false });
+
+      if (!active) return;
+
+      if (error) {
+        console.error('Erro ao carregar downloads públicos:', error);
+        setLoadError(`Não foi possível carregar os arquivos: ${error.message}`);
+      } else {
+        setFiles((data || []) as Download[]);
+      }
+      setLoading(false);
+    }
+
+    void loadDownloads();
+    return () => { active = false; };
+  }, []);
 
   return (
     <main className="section">
@@ -42,7 +66,11 @@ export default async function DownloadsPage() {
           <h1>Central de Downloads</h1>
           <p>Baixe instaladores, atualizações, manuais e arquivos disponibilizados pela Alpha Sistemas.</p>
         </div>
-        {loadError ? <div className="empty">{loadError}</div> : files.length === 0 ? (
+        {loading ? (
+          <div className="empty">Carregando arquivos disponíveis...</div>
+        ) : loadError ? (
+          <div className="empty">{loadError}</div>
+        ) : files.length === 0 ? (
           <div className="empty">Ainda não há arquivos disponíveis para download. Volte em breve!</div>
         ) : (
           <div className="download-grid">
@@ -63,7 +91,6 @@ export default async function DownloadsPage() {
           </div>
         )}
       </div>
-
     </main>
   );
 }
