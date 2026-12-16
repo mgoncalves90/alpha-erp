@@ -55,7 +55,7 @@ export default async function DownloadsPage() {
                   {file.descricao && <p>{file.descricao}</p>}
                   <small>{formatSize(file.tamanho_bytes)} · {new Date(file.created_at).toLocaleDateString('pt-BR')}</small>
                 </div>
-                <a className="btn download-button" href={file.arquivo_url} target="_blank" rel="noopener noreferrer">
+                <a className="btn download-button" href={`${file.arquivo_url}?download=${encodeURIComponent(file.arquivo_nome)}`} target="_blank" rel="noopener noreferrer" download={file.arquivo_nome}>
                   <span aria-hidden="true">↓</span> Baixar arquivo
                 </a>
               </article>
