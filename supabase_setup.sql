@@ -53,37 +53,3 @@ using(bucket_id='site-media' and lower(coalesce(auth.jwt()->>'email',''))=lower(
 with check(bucket_id='site-media' and lower(coalesce(auth.jwt()->>'email',''))=lower('maicomgs@gmail.com'));
 create policy "admin media delete" on storage.objects for delete to authenticated
 using(bucket_id='site-media' and lower(coalesce(auth.jwt()->>'email',''))=lower('maicomgs@gmail.com'));
-
-
--- Central de Downloads da Alpha Sistemas.
-create table if not exists public.site_downloads (
- id uuid primary key default gen_random_uuid(),
- nome text not null,
- descricao text,
- categoria text,
- arquivo_url text not null,
- arquivo_path text not null,
- arquivo_nome text not null,
- tamanho_bytes bigint,
- publicado boolean not null default true,
- created_at timestamptz not null default now()
-);
-alter table public.site_downloads enable row level security;
-drop policy if exists "public downloads read" on public.site_downloads;
-drop policy if exists "admin downloads all" on public.site_downloads;
-create policy "public downloads read" on public.site_downloads for select to anon, authenticated using (publicado = true);
-create policy "admin downloads all" on public.site_downloads for all to authenticated
-using (lower(coalesce(auth.jwt()->>'email','')) = lower('maicomgs@gmail.com'))
-with check (lower(coalesce(auth.jwt()->>'email','')) = lower('maicomgs@gmail.com'));
-
-insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
-values ('site-downloads','site-downloads',true,209715200,null)
-on conflict(id) do update set public=true,file_size_limit=209715200,allowed_mime_types=null;
-drop policy if exists "public downloads files read" on storage.objects;
-drop policy if exists "admin downloads files upload" on storage.objects;
-drop policy if exists "admin downloads files delete" on storage.objects;
-create policy "public downloads files read" on storage.objects for select to anon,authenticated using(bucket_id='site-downloads');
-create policy "admin downloads files upload" on storage.objects for insert to authenticated
-with check(bucket_id='site-downloads' and lower(coalesce(auth.jwt()->>'email',''))=lower('maicomgs@gmail.com'));
-create policy "admin downloads files delete" on storage.objects for delete to authenticated
-using(bucket_id='site-downloads' and lower(coalesce(auth.jwt()->>'email',''))=lower('maicomgs@gmail.com'));

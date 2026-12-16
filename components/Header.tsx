@@ -19,7 +19,6 @@ export default function Header() {
           <Link href="/cases">Cases</Link>
           <Link href="/blog">Blog</Link>
           <Link href="/instagram">Instagram</Link>
-          <Link href="/downloads">Downloads</Link>
           <Link
             href="/#parceiros-integracoes"
             className="partners-link"
