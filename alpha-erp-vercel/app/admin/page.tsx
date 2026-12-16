@@ -24,6 +24,9 @@ type Row = {
   logo_url?: string;
   site_url?: string;
   ordem?: number;
+  arquivo_url?: string;
+  arquivo_nome?: string;
+  tamanho_bytes?: number;
   [key: string]: unknown;
 };
 
@@ -37,6 +40,8 @@ export default function Admin() {
   const [posts, setPosts] = useState<Row[]>([]);
   const [insta, setInsta] = useState<Row[]>([]);
   const [partners, setPartners] = useState<Row[]>([]);
+  const [downloads, setDownloads] = useState<Row[]>([]);
+  const [downloadSubmitting, setDownloadSubmitting] = useState(false);
   const [editCase, setEditCase] = useState<string | null>(null);
   const [editPost, setEditPost] = useState<string | null>(null);
   const [editInsta, setEditInsta] = useState<string | null>(null);
@@ -77,20 +82,22 @@ export default function Admin() {
   async function refresh() {
     const client = supabase;
     if (client === null) return;
-    const [caseResult, postResult, instaResult, partnersResult] = await Promise.all([
+    const [caseResult, postResult, instaResult, partnersResult, downloadsResult] = await Promise.all([
       client.from('cases_clientes').select('*').order('created_at', { ascending: false }),
       client.from('blog_posts').select('*').order('created_at', { ascending: false }),
       client.from('instagram_posts').select('*').order('created_at', { ascending: false }),
       client.from('site_partners').select('*').order('ordem', { ascending: true }).order('created_at', { ascending: false }),
+      client.from('site_downloads').select('*').order('created_at', { ascending: false }),
     ]);
-    if (caseResult.error || postResult.error || instaResult.error || partnersResult.error) {
-      setNotice(caseResult.error?.message || postResult.error?.message || instaResult.error?.message || partnersResult.error?.message || 'Erro ao carregar conteúdo.');
+    if (caseResult.error || postResult.error || instaResult.error || partnersResult.error || downloadsResult.error) {
+      setNotice(caseResult.error?.message || postResult.error?.message || instaResult.error?.message || partnersResult.error?.message || downloadsResult.error?.message || 'Erro ao carregar conteúdo.');
       return;
     }
     setCases((caseResult.data || []) as Row[]);
     setPosts((postResult.data || []) as Row[]);
     setInsta((instaResult.data || []) as Row[]);
     setPartners((partnersResult.data || []) as Row[]);
+    setDownloads((downloadsResult.data || []) as Row[]);
   }
 
   useEffect(() => {
@@ -122,6 +129,84 @@ export default function Admin() {
     const { error } = await client.storage.from('site-media').upload(path, file);
     if (error) throw error;
     return client.storage.from('site-media').getPublicUrl(path).data.publicUrl;
+  }
+
+  async function saveDownload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const client = supabase;
+    if (!client) {
+      setNotice('Conexão com o Supabase não configurada. Confira as variáveis na Vercel.');
+      return;
+    }
+    if (downloadSubmitting) return;
+
+    setDownloadSubmitting(true);
+    setNotice('Validando link do arquivo...');
+    try {
+      const { data: authData, error: authError } = await client.auth.getUser();
+      if (authError) throw new Error(`Falha ao verificar o login: ${authError.message}`);
+      const currentEmail = authData.user?.email?.toLowerCase();
+      if (!currentEmail || currentEmail !== adminEmail.toLowerCase()) {
+        throw new Error('Sua sessão não está autorizada. Saia do painel e entre novamente com o e-mail administrador.');
+      }
+
+      const values = new FormData(form);
+      const nome = String(values.get('nome') || '').trim();
+      const link = String(values.get('arquivo_url') || '').trim();
+      const arquivoNome = String(values.get('arquivo_nome') || '').trim();
+      const tamanhoMbRaw = String(values.get('tamanho_mb') || '').trim();
+      if (!nome) throw new Error('Informe o nome que aparecerá no site.');
+      if (!link) throw new Error('Cole o link direto do arquivo publicado no GitHub Releases.');
+      let parsed: URL;
+      try { parsed = new URL(link); } catch { throw new Error('Informe um link válido começando com https://.'); }
+      if (parsed.protocol !== 'https:') throw new Error('Por segurança, o link precisa usar HTTPS.');
+      if (!parsed.hostname.toLowerCase().endsWith('github.com')) {
+        throw new Error('Por enquanto, use o link do arquivo publicado em github.com/.../releases/download/.');
+      }
+      if (!parsed.pathname.includes('/releases/download/')) {
+        throw new Error('Este não parece ser o link direto do arquivo. Abra o GitHub Release e copie o link do instalador em Assets.');
+      }
+      const finalFileName = arquivoNome || decodeURIComponent(parsed.pathname.split('/').pop() || 'arquivo');
+      const tamanhoBytes = tamanhoMbRaw ? Math.round(Number(tamanhoMbRaw) * 1024 * 1024) : null;
+      if (tamanhoMbRaw && (!Number.isFinite(tamanhoBytes) || Number(tamanhoBytes) <= 0)) {
+        throw new Error('Informe um tamanho válido em MB ou deixe o campo vazio.');
+      }
+
+      const record = {
+        nome,
+        descricao: String(values.get('descricao') || '').trim(),
+        categoria: String(values.get('categoria') || '').trim(),
+        arquivo_url: link,
+        arquivo_path: 'external-github-release',
+        arquivo_nome: finalFileName,
+        tamanho_bytes: tamanhoBytes,
+        publicado: values.get('publicado') === 'on',
+      };
+
+      setNotice('Salvando link na Central de Downloads...');
+      const { error: insertError } = await client.from('site_downloads').insert(record);
+      if (insertError) throw new Error(`Não foi possível cadastrar o link: ${insertError.message}`);
+
+      setNotice('Link cadastrado com sucesso! O cliente já poderá baixar pela página pública.');
+      form.reset();
+      await refresh();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Não foi possível cadastrar o link.');
+    } finally {
+      setDownloadSubmitting(false);
+    }
+  }
+
+  async function removeDownload(item: Row) {
+    const client = supabase;
+    if (!client || !window.confirm(`Excluir o download "${item.nome}"?`)) return;
+    const path = typeof item.arquivo_path === 'string' ? item.arquivo_path : '';
+    const { error } = await client.from('site_downloads').delete().eq('id', item.id);
+    if (error) { setNotice(error.message); return; }
+    if (path && path !== 'external-github-release') await client.storage.from('site-downloads').remove([path]);
+    setNotice('Download excluído.');
+    void refresh();
   }
 
   async function saveCase(event: FormEvent<HTMLFormElement>) {
@@ -338,6 +423,22 @@ export default function Admin() {
               <button className="btn" type="submit">{editInsta ? 'Atualizar publicação' : 'Adicionar publicação'}</button>
             </form>
             <div className="listmini">{insta.map((item) => <div key={item.id}>{item.url}<span><button type="button" onClick={() => { setEditInsta(item.id); fillForm('instagram-editor', { url: item.url, legenda: item.legenda, publicado: item.publicado }); }}>Editar</button> <button type="button" onClick={() => void remove('instagram_posts', item.id)}>Excluir</button></span></div>)}</div>
+          </section>
+          <section className="formbox">
+            <h2>Central de Downloads</h2>
+            <p>Cadastre links de instaladores, atualizações, manuais e outros arquivos publicados no GitHub Releases. O arquivo fica hospedado no GitHub; o site guarda apenas o link.</p>
+            <form id="download-editor" onSubmit={saveDownload}>
+              <label>Nome que aparecerá no site<input name="nome" placeholder="Ex.: Instalador Alpha Remote" required /></label>
+              <label>Descrição<textarea name="descricao" rows={3} placeholder="Explique para que serve este arquivo." /></label>
+              <label>Categoria<input name="categoria" placeholder="Instalador, Atualização, Manual, Driver..." /></label>
+              <label>Link direto do arquivo (GitHub Releases)<input name="arquivo_url" type="url" placeholder="https://github.com/usuario/repositorio/releases/download/..." required /></label>
+              <label>Nome do arquivo (opcional)<input name="arquivo_nome" placeholder="AlphaRemote_Setup.exe" /></label>
+              <label>Tamanho em MB (opcional)<input name="tamanho_mb" type="number" min="0.01" step="0.01" placeholder="87.7" /></label>
+              <label className="check"><input name="publicado" type="checkbox" defaultChecked /> Disponibilizar para os clientes</label>
+              <button className="btn" type="submit" disabled={downloadSubmitting}>{downloadSubmitting ? 'Cadastrando link...' : 'Cadastrar link de download'}</button>
+            </form>
+            <div className="listmini">{downloads.map((item) => <div key={item.id}>{item.nome} — {item.publicado ? 'Publicado' : 'Oculto'}<span><button type="button" onClick={() => void removeDownload(item)}>Excluir</button></span></div>)}</div>
+            <p className="muted">A página pública fica em <strong>/downloads</strong>. Arquivos ocultos aparecem apenas neste painel.</p>
           </section>
           <section className="formbox">
             <h2>Parceiros e integrações</h2>
