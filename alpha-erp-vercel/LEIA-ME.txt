@@ -1,0 +1,14 @@
+CORRECAO CENTRAL DE DOWNLOADS - LINK GITHUB
+
+Substitua o arquivo app/admin/page.tsx do projeto conectado a Vercel por este arquivo.
+
+O formulario correto deve mostrar:
+- Link direto do arquivo (GitHub Releases)
+- Nome do arquivo (opcional)
+- Tamanho em MB (opcional)
+
+Nao deve mostrar seletor de arquivo nem exigir upload ao Supabase Storage.
+
+Depois faca commit e push na branch main e aguarde o deploy da Vercel.
+
+Observacao: este arquivo foi extraido do pacote alpha-erp-central-downloads-github.zip enviado anteriormente. O build ainda precisa ser validado na Vercel.
