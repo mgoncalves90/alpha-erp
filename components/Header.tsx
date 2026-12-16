@@ -19,7 +19,7 @@ export default function Header() {
           <Link href="/cases">Cases</Link>
           <Link href="/blog">Blog</Link>
           <Link href="/instagram">Instagram</Link>
-          <Link href="/downloads">Downloads</Link>
+          <Link href="/downloads" className="downloads-link">Downloads</Link>
           <Link
             href="/#parceiros-integracoes"
             className="partners-link"
@@ -61,6 +61,17 @@ export default function Header() {
           align-items: center;
           gap: 22px;
           flex-wrap: wrap;
+        }
+        .downloads-link {
+          display: inline-flex;
+          align-items: center;
+          color: #1266d6;
+          font-weight: 700;
+          white-space: nowrap;
+        }
+        .downloads-link:hover {
+          color: #084b9f;
+          text-decoration: underline;
         }
         .partners-link {
           display: inline-flex;
