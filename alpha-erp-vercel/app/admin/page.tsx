@@ -23,6 +23,10 @@ type Row = {
   categoria?: string;
   logo_url?: string;
   site_url?: string;
+  arquivo_url?: string;
+  arquivo_nome?: string;
+  tamanho_bytes?: number;
+  created_at?: string;
   ordem?: number;
   [key: string]: unknown;
 };
@@ -37,6 +41,8 @@ export default function Admin() {
   const [posts, setPosts] = useState<Row[]>([]);
   const [insta, setInsta] = useState<Row[]>([]);
   const [partners, setPartners] = useState<Row[]>([]);
+  const [downloads, setDownloads] = useState<Row[]>([]);
+  const [editDownload, setEditDownload] = useState<string | null>(null);
   const [editCase, setEditCase] = useState<string | null>(null);
   const [editPost, setEditPost] = useState<string | null>(null);
   const [editInsta, setEditInsta] = useState<string | null>(null);
@@ -77,20 +83,22 @@ export default function Admin() {
   async function refresh() {
     const client = supabase;
     if (client === null) return;
-    const [caseResult, postResult, instaResult, partnersResult] = await Promise.all([
+    const [caseResult, postResult, instaResult, partnersResult, downloadsResult] = await Promise.all([
       client.from('cases_clientes').select('*').order('created_at', { ascending: false }),
       client.from('blog_posts').select('*').order('created_at', { ascending: false }),
       client.from('instagram_posts').select('*').order('created_at', { ascending: false }),
       client.from('site_partners').select('*').order('ordem', { ascending: true }).order('created_at', { ascending: false }),
+      client.from('site_downloads').select('*').order('created_at', { ascending: false }),
     ]);
-    if (caseResult.error || postResult.error || instaResult.error || partnersResult.error) {
-      setNotice(caseResult.error?.message || postResult.error?.message || instaResult.error?.message || partnersResult.error?.message || 'Erro ao carregar conteúdo.');
+    if (caseResult.error || postResult.error || instaResult.error || partnersResult.error || downloadsResult.error) {
+      setNotice(caseResult.error?.message || postResult.error?.message || instaResult.error?.message || partnersResult.error?.message || downloadsResult.error?.message || 'Erro ao carregar conteúdo.');
       return;
     }
     setCases((caseResult.data || []) as Row[]);
     setPosts((postResult.data || []) as Row[]);
     setInsta((instaResult.data || []) as Row[]);
     setPartners((partnersResult.data || []) as Row[]);
+    setDownloads((downloadsResult.data || []) as Row[]);
   }
 
   useEffect(() => {
@@ -249,6 +257,59 @@ export default function Admin() {
     }
   }
 
+
+  async function saveDownload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const client = supabase;
+    if (client === null) {
+      setNotice('Supabase não está configurado.');
+      return;
+    }
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const nome = String(values.get('nome') || '').trim();
+    const descricao = String(values.get('descricao') || '').trim();
+    const categoria = String(values.get('categoria') || '').trim();
+    const arquivoUrl = String(values.get('arquivo_url') || '').trim();
+    const arquivoNome = String(values.get('arquivo_nome') || '').trim();
+    const tamanhoMb = Number(values.get('tamanho_mb') || 0);
+    const publicado = values.get('publicado') === 'on';
+
+    try {
+      const parsed = new URL(arquivoUrl);
+      if (parsed.protocol !== 'https:' || parsed.hostname !== 'github.com') {
+        throw new Error('Use o link direto do arquivo hospedado em github.com.');
+      }
+      if (!parsed.pathname.includes('/releases/download/')) {
+        throw new Error('Cole o link direto do arquivo em GitHub Releases, não o link da página do Release.');
+      }
+      if (!nome || !arquivoNome) throw new Error('Informe o nome do download e o nome do arquivo.');
+      if (!Number.isFinite(tamanhoMb) || tamanhoMb < 0) throw new Error('Informe um tamanho válido em MB.');
+
+      const record = {
+        nome,
+        descricao: descricao || null,
+        categoria: categoria || null,
+        arquivo_url: arquivoUrl,
+        arquivo_nome: arquivoNome,
+        tamanho_bytes: Math.round(tamanhoMb * 1024 * 1024),
+        publicado,
+      };
+
+      const result = editDownload
+        ? await client.from('site_downloads').update(record).eq('id', editDownload)
+        : await client.from('site_downloads').insert(record);
+
+      if (result.error) throw result.error;
+      setNotice(editDownload ? 'Download atualizado com sucesso.' : 'Download cadastrado com sucesso.');
+      setEditDownload(null);
+      form.reset();
+      void refresh();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Não foi possível salvar o download.');
+    }
+  }
+
   function fillForm(formId: string, values: Record<string, string | boolean | null | undefined>) {
     const form = document.getElementById(formId) as HTMLFormElement | null;
     if (!form) return;
@@ -261,7 +322,7 @@ export default function Admin() {
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  async function remove(table: 'cases_clientes' | 'blog_posts' | 'instagram_posts' | 'site_partners', id: string) {
+  async function remove(table: 'cases_clientes' | 'blog_posts' | 'instagram_posts' | 'site_partners' | 'site_downloads', id: string) {
     const client = supabase;
     if (client === null || !window.confirm('Excluir este registro?')) return;
     const { error } = await client.from(table).delete().eq('id', id);
@@ -354,6 +415,39 @@ export default function Admin() {
               {editPartner && <button className="btn ghost" type="button" onClick={() => { setEditPartner(null); (document.getElementById('partner-editor') as HTMLFormElement | null)?.reset(); }}>Cancelar edição</button>}
             </form>
             <div className="listmini">{partners.map((item) => <div key={item.id}>{item.nome} — {item.categoria || 'Sem categoria'} {item.publicado ? '• Publicado' : '• Oculto'}<span><button type="button" onClick={() => { setEditPartner(item.id); fillForm('partner-editor', { nome: item.nome, categoria: item.categoria, descricao: item.descricao, site_url: item.site_url, ordem: String(item.ordem ?? 0), publicado: item.publicado }); }}>Editar</button> <button type="button" onClick={() => void remove('site_partners', item.id)}>Excluir</button></span></div>)}</div>
+          </section>
+          <section className="formbox">
+            <h2>Central de Downloads</h2>
+            <p>Cadastre links diretos de arquivos hospedados no GitHub Releases. Não é necessário enviar o instalador ao Supabase.</p>
+            <form id="download-editor" onSubmit={saveDownload}>
+              <label>Nome que aparecerá no site<input name="nome" placeholder="Ex.: Instalador Alpha Remote" required /></label>
+              <label>Descrição<textarea name="descricao" rows={3} placeholder="Explique para que serve este arquivo." /></label>
+              <label>Categoria<input name="categoria" placeholder="Instalador, Atualização, Manual..." /></label>
+              <label>Link direto do arquivo (GitHub Releases)<input name="arquivo_url" type="url" placeholder="https://github.com/usuario/repositorio/releases/download/tag/arquivo.exe" required /></label>
+              <label>Nome do arquivo<input name="arquivo_nome" placeholder="AlphaRemote_Setup.exe" required /></label>
+              <label>Tamanho do arquivo (MB)<input name="tamanho_mb" type="number" min="0" step="0.1" placeholder="87.7" required /></label>
+              <label className="check"><input name="publicado" type="checkbox" defaultChecked /> Disponibilizar para os clientes</label>
+              <button className="btn" type="submit">{editDownload ? 'Atualizar download' : 'Cadastrar download'}</button>
+              {editDownload && <button className="btn ghost" type="button" onClick={() => { setEditDownload(null); (document.getElementById('download-editor') as HTMLFormElement | null)?.reset(); }}>Cancelar edição</button>}
+            </form>
+            <div className="listmini">
+              {downloads.map((item) => (
+                <div key={item.id}>
+                  {item.nome} — {item.categoria || 'Sem categoria'} {item.publicado ? '• Publicado' : '• Oculto'}
+                  <span>
+                    <button type="button" onClick={() => { setEditDownload(item.id); fillForm('download-editor', {
+                      nome: item.nome, descricao: item.descricao, categoria: item.categoria,
+                      arquivo_url: item.arquivo_url, arquivo_nome: item.arquivo_nome,
+                      tamanho_mb: String(((item.tamanho_bytes || 0) / (1024 * 1024)).toFixed(1)),
+                      publicado: item.publicado
+                    }); }}>Editar</button>
+                    {' '}
+                    <button type="button" onClick={() => void remove('site_downloads', item.id)}>Excluir</button>
+                  </span>
+                </div>
+              ))}
+              {downloads.length === 0 && <p>Nenhum download cadastrado ainda.</p>}
+            </div>
           </section>
         </div>
       </div>
